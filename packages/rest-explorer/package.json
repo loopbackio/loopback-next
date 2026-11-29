@@ -43,7 +43,7 @@
   },
   "dependencies": {
     "ejs": "^5.0.2",
-    "swagger-ui-dist": "5.34.1",
+    "swagger-ui-dist": "5.36.0",
     "tslib": "^2.9.1"
   },
   "devDependencies": {
