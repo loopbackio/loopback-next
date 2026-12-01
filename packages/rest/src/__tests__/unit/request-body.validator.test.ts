@@ -213,6 +213,34 @@ describe('validateRequestBody', () => {
     );
   });
 
+  it('allows undefined values when body is optional', async () => {
+    await validateRequestBody(
+      {value: undefined, schema: TODO_SCHEMA},
+      aBodySpec(TODO_SCHEMA, {required: false}),
+    );
+  });
+
+  // Test for https://github.com/loopbackio/loopback-next/issues/11929
+  const OBJECT_SCHEMA: SchemaObject = {type: 'object'};
+  const FALSY_VALUES: [string, unknown][] = [
+    ['false', false],
+    ['0', 0],
+    ['empty string', ''],
+  ];
+  for (const [name, value] of FALSY_VALUES) {
+    it(`validates falsy value ${name} when body is optional`, async () => {
+      await expect(
+        validateRequestBody(
+          {value, schema: OBJECT_SCHEMA},
+          aBodySpec(OBJECT_SCHEMA, {required: false}),
+        ),
+      ).to.be.rejectedWith({
+        statusCode: 422,
+        code: 'VALIDATION_FAILED',
+      });
+    });
+  }
+
   it('rejects invalid values for number properties', async () => {
     const details: RestHttpErrors.ValidationErrorDetails[] = [
       {
