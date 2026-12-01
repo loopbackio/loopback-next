@@ -748,6 +748,49 @@ describe('Validation at REST level', () => {
       serverRejectsRequestWithMissingRequiredValues());
   });
 
+  // Test for https://github.com/loopbackio/loopback-next/issues/11929
+  context('with an optional request body', () => {
+    before(async () => {
+      app = new RestApplication({rest: givenHttpServerConfig()});
+      app.route(
+        'post',
+        '/optional-body',
+        {
+          requestBody: {
+            required: false,
+            content: {'application/json': {schema: {type: 'object'}}},
+          },
+          responses: {'200': {description: 'Accepted'}},
+        },
+        (value: unknown) => ({received: value}),
+      );
+      await app.start();
+      client = createRestAppClient(app);
+    });
+    after(() => app.stop());
+
+    it('accepts a request without a body', async () => {
+      await client
+        .post('/optional-body')
+        .set('Content-Type', 'application/json')
+        .expect(200);
+    });
+
+    it('accepts a valid object', async () => {
+      await client.post('/optional-body').send({}).expect(200);
+    });
+
+    for (const value of [false, 0, '', true]) {
+      it(`rejects ${JSON.stringify(value)} that does not match the schema`, async () => {
+        await client
+          .post('/optional-body')
+          .set('Content-Type', 'application/json')
+          .send(JSON.stringify(value))
+          .expect(422);
+      });
+    }
+  });
+
   async function serverAcceptsValidRequestBody() {
     const DATA = {
       name: 'Pencil',
