@@ -1,6 +1,8 @@
 const expect = require('@loopback/testlab').expect;
-const getMethodName =
-  require('../../../generators/openapi/spec-helper').getMethodName;
+const {
+  getMethodName,
+  generateControllerSpecs,
+} = require('../../../generators/openapi/spec-helper');
 
 describe('Spec Helpers', () => {
   describe('getMethodName', () => {
@@ -42,6 +44,29 @@ describe('Spec Helpers', () => {
 
       expect(result).to.throw(
         'Could not infer method name from OpenAPI Operation Object. OpenAPI Operation Objects must have either `x-operation-name` or `operationId`.',
+      );
+    });
+  });
+
+  describe('service method call', () => {
+    it('uses safe names for hyphenated parameters', () => {
+      const apiSpec = {
+        paths: {
+          '/pets': {
+            get: {
+              operationId: 'getPet',
+              'x-controller-name': 'PetController',
+              parameters: [{name: 'pet-id', in: 'query'}],
+              responses: {},
+            },
+          },
+        },
+      };
+
+      const [controller] = generateControllerSpecs(apiSpec, {});
+
+      expect(controller.methods[0].implementation).to.equal(
+        'return this.petService.getPet(petId);',
       );
     });
   });
