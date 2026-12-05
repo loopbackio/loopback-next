@@ -55,7 +55,7 @@ export async function validateRequestBody(
       parameterName: 'request body',
     });
   }
-  if (!required && !body.value) return;
+  if (!required && body.value == null) return;
 
   const schema = body.schema;
   /* istanbul ignore if */
