@@ -42,6 +42,10 @@ function createPropertyTemplateData(val) {
     val.tsType = 'Buffer';
   }
 
+  if (val.defaultFn) {
+    val.defaultFn = `'${val.defaultFn}'`;
+  }
+
   if (NON_TS_TYPES.includes(val.tsType)) {
     val.tsType = 'string';
   }
