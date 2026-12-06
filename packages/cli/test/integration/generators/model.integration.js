@@ -332,5 +332,19 @@ describe('model generator using --config option', () => {
 
       assert.fileContent(expectedModelFile, /id: string;/);
     });
+
+    it('creates a model with defaultFn property', async () => {
+      await testUtils
+        .executeGenerator(generator)
+        .inDir(sandbox.path, () => testUtils.givenLBProject(sandbox.path))
+        .withArguments([
+          '--config',
+          '{"name":"test", "base":"Entity", "properties": {"createdAt": {"type": "date", "defaultFn": "CURRENT_TIMESTAMP"}}}',
+          '--yes',
+        ]);
+      assert.file(expectedModelFile);
+
+      assert.fileContent(expectedModelFile, /defaultFn: 'CURRENT_TIMESTAMP'/);
+    });
   });
 });
