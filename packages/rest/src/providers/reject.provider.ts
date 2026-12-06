@@ -15,6 +15,19 @@ const codeToStatusCodeMap: {[key: string]: number} = {
   ENTITY_NOT_FOUND: 404,
 };
 
+/**
+ * Map an error code to an HTTP status code.
+ *
+ * @param code - The error code to map.
+ * @returns The matching status code, or `undefined` if the code is not mapped.
+ */
+export function mapErrorCodeToStatusCode(code?: string): number | undefined {
+  if (code && Object.prototype.hasOwnProperty.call(codeToStatusCodeMap, code)) {
+    return codeToStatusCodeMap[code];
+  }
+  return undefined;
+}
+
 @injectable({scope: BindingScope.SINGLETON})
 export class RejectProvider {
   static value(
@@ -27,7 +40,7 @@ export class RejectProvider {
       const err = <HttpError>error;
 
       if (!err.status && !err.statusCode && err.code) {
-        const customStatus = codeToStatusCodeMap[err.code];
+        const customStatus = mapErrorCodeToStatusCode(err.code);
         if (customStatus) {
           err.statusCode = customStatus;
         }
