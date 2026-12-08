@@ -241,6 +241,18 @@ describe('validateRequestBody', () => {
     });
   }
 
+  it('rejects null when the body is optional and the schema does not allow it', async () => {
+    await expect(
+      validateRequestBody(
+        {value: null, schema: OBJECT_SCHEMA},
+        aBodySpec(OBJECT_SCHEMA, {required: false}),
+      ),
+    ).to.be.rejectedWith({
+      statusCode: 422,
+      code: 'VALIDATION_FAILED',
+    });
+  });
+
   it('rejects invalid values for number properties', async () => {
     const details: RestHttpErrors.ValidationErrorDetails[] = [
       {
