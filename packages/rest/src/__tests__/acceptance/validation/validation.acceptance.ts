@@ -780,6 +780,14 @@ describe('Validation at REST level', () => {
       await client.post('/optional-body').send({}).expect(200);
     });
 
+    it('rejects null that does not match the schema', async () => {
+      await client
+        .post('/optional-body')
+        .set('Content-Type', 'application/json')
+        .send(JSON.stringify(null))
+        .expect(422);
+    });
+
     for (const value of [false, 0, '', true]) {
       it(`rejects ${JSON.stringify(value)} that does not match the schema`, async () => {
         await client
