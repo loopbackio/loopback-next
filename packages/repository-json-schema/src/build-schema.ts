@@ -98,15 +98,27 @@ export interface JsonSchemaOptions<T extends object> {
 export function buildModelCacheKey<T extends object>(
   options: JsonSchemaOptions<T> = {},
 ): string {
+  const schemaOptions = {...options};
+  delete schemaOptions.visited;
+
   // Backwards compatibility: preserve cache key "modelOnly"
-  if (Object.keys(options).length === 0) {
+  const optionNames = Object.keys(schemaOptions);
+  if (optionNames.length === 0) {
     return 'modelOnly';
   }
 
-  // New key schema: use the same suffix as we use for schema title
-  // For example: "modelPartialWithRelations"
-  // Note this new key schema preserves the old key "modelWithRelations"
-  return 'model' + (options.title ?? '') + getTitleSuffix(options);
+  // Backwards compatibility: preserve the cache key "modelWithRelations".
+  if (optionNames.length === 1 && schemaOptions.includeRelations === true) {
+    return 'modelWithRelations';
+  }
+
+  // JSON encoding preserves option and array boundaries, unlike concatenating
+  // titles and option suffixes. Keep undefined-valued options distinct from
+  // absent options because they can appear in the generated description.
+  const serializedOptions = JSON.stringify(schemaOptions, (_key, value) =>
+    value === undefined ? {type: 'undefined'} : value,
+  );
+  return `model${serializedOptions}`;
 }
 
 /**
