@@ -1,8 +1,3 @@
-<%_
-const restImports = ['api', 'operation'];
-if (methods.some(m => m.signature.includes('@param('))) restImports.push('param');
-if (methods.some(m => m.signature.includes('@requestBody('))) restImports.push('requestBody');
--%>
 import {<%- restImports.join(', ') %>} from '@loopback/rest';<%if (withImplementation) { %>
 import {inject} from '@loopback/core';
 
