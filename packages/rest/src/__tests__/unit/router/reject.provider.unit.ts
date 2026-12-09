@@ -10,7 +10,30 @@ import {
   SinonSpy,
   stubExpressContext,
 } from '@loopback/testlab';
-import {LogError, RejectProvider} from '../../..';
+import {
+  LogError,
+  mapErrorCodeToStatusCode,
+  Reject,
+  RejectProvider,
+} from '../../..';
+
+describe('mapErrorCodeToStatusCode', () => {
+  it('maps ENTITY_NOT_FOUND to status code 404', () => {
+    expect(mapErrorCodeToStatusCode('ENTITY_NOT_FOUND')).to.equal(404);
+  });
+
+  it('returns undefined for an unknown code', () => {
+    expect(mapErrorCodeToStatusCode('UNKNOWN_CODE')).to.equal(undefined);
+  });
+
+  it('returns undefined when no code is provided', () => {
+    expect(mapErrorCodeToStatusCode()).to.equal(undefined);
+  });
+
+  it('does not map inherited object properties', () => {
+    expect(mapErrorCodeToStatusCode('constructor')).to.equal(undefined);
+  });
+});
 
 describe('reject', () => {
   const noopLogger: LogError = () => {};
@@ -31,6 +54,21 @@ describe('reject', () => {
   it('converts error code ENTITY_NOT_FOUND to status code 404', async () => {
     const reject = RejectProvider.value(noopLogger);
 
+    const notFoundError: Error & {code?: string} = new Error('not found');
+    notFoundError.code = 'ENTITY_NOT_FOUND';
+
+    reject(contextStub, notFoundError);
+    const result = await contextStub.result;
+
+    expect(result.statusCode).to.equal(404);
+  });
+
+  it('allows a custom reject to map an error code', async () => {
+    const reject: Reject = ({response}, error) => {
+      const err = error as Error & {code?: string};
+      response.statusCode = mapErrorCodeToStatusCode(err.code) ?? 500;
+      response.end();
+    };
     const notFoundError: Error & {code?: string} = new Error('not found');
     notFoundError.code = 'ENTITY_NOT_FOUND';
 
