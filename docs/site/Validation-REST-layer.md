@@ -73,6 +73,38 @@ snippets can be found in the
 
 {% include note.html content="The `jsonSchema` property expects [JSON Schema Draft-07](http://json-schema.org/draft/2019-09/json-schema-validation.html), which is then transformed into the [OAS 3](https://github.com/OAI/OpenAPI-Specification/blob/master/versions/3.0.0.md) variant." %}
 
+### Native AJV discriminator support
+
+AJV's native support for the OpenAPI `discriminator` keyword is disabled by
+default. With strict schema checking enabled, AJV can reject `discriminator` as
+an unknown keyword unless native support is enabled. Configure it through the
+request body parser options:
+
+```ts
+this.bind(RestBindings.REQUEST_BODY_PARSER_OPTIONS).to({
+  validation: {
+    discriminator: true,
+  },
+});
+```
+
+AJV requires `oneOf` (not `anyOf`) in the same schema as `discriminator`. The
+discriminator property must be required either in that schema or in every
+`oneOf` branch. Each branch must declare the discriminator property under
+`properties` with a `const` or `enum` schema, and its values must be unique
+across the branches. AJV's native implementation does not support OpenAPI's
+explicit `discriminator.mapping`. See
+[AJV's discriminator documentation](https://ajv.js.org/json-schema.html#discriminator-new-openapi)
+for its complete requirements.
+
+Allowing `discriminator` as an unknown keyword can silence an unknown-keyword
+error, but it does not enable AJV's native discriminator behavior. For a working
+example, see the validation app's
+[configuration](https://github.com/loopbackio/loopback-next/blob/master/examples/validation-app/src/application.ts),
+[polymorphic request body](https://github.com/loopbackio/loopback-next/blob/master/examples/validation-app/src/controllers/pet.controller.ts),
+and
+[Pet models](https://github.com/loopbackio/loopback-next/blob/master/examples/validation-app/src/models/pet.model.ts).
+
 ### Example 1: Length limit
 
 A typical validation example is to have a length limit on a string using the
