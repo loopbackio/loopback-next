@@ -1615,7 +1615,7 @@ describe('build-schema', () => {
     });
 
     context('cache key collisions', () => {
-      it('keeps custom-title and partial schemas distinct in either call order', () => {
+      it('keeps colliding schemas distinct and preserves the first legacy alias', () => {
         @model({title: 'Product'})
         class Product extends Entity {
           @property({required: true})
@@ -1666,6 +1666,15 @@ describe('build-schema', () => {
         expect(reversePartialSchema.required).to.be.undefined();
         expect(reverseCustomTitleSchema.title).to.equal('ProductPartial');
         expect(reverseCustomTitleSchema.required).to.deepEqual(['id', 'name']);
+        expect(
+          getJsonSchema(ReverseProduct, {
+            title: 'Product',
+            partial: true,
+          }),
+        ).to.equal(reversePartialSchema);
+        expect(
+          getJsonSchema(ReverseProduct, {title: 'ProductPartial'}),
+        ).to.equal(reverseCustomTitleSchema);
 
         const productMetadata = MetadataInspector.getClassMetadata(
           JSON_SCHEMA_KEY,
@@ -1677,8 +1686,11 @@ describe('build-schema', () => {
           ReverseProduct,
           {ownMetadataOnly: true},
         );
-        expect(productMetadata?.modelProductPartial?.title).to.equal(
-          reverseProductMetadata?.modelProductPartial?.title,
+        expect(productMetadata?.modelProductPartial).to.equal(
+          customTitleSchema,
+        );
+        expect(reverseProductMetadata?.modelProductPartial).to.equal(
+          reversePartialSchema,
         );
       });
 

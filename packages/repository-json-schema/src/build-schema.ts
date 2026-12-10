@@ -212,11 +212,12 @@ export function getJsonSchema<T extends object>(
   const state = getJsonSchemaCacheState(cached);
   state.schemas.set(identity, schema);
 
-  // Preserve the legacy metadata key for existing consumers. If multiple
-  // identities share that key, select its metadata alias deterministically;
-  // `getJsonSchema()` itself always uses the unambiguous identity index.
+  // Preserve first-generated-wins behavior for the legacy metadata key. If
+  // the same identity is generated recursively, allow it to update its entry
+  // after schema generation completes. `getJsonSchema()` itself always uses
+  // the unambiguous identity index.
   const currentOwner = state.legacyKeyOwners.get(key);
-  if (currentOwner === undefined || identity < currentOwner) {
+  if (currentOwner === undefined) {
     state.legacyKeyOwners.set(key, identity);
     cached[key] = schema;
   } else if (currentOwner === identity) {
