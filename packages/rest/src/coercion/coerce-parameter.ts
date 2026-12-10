@@ -210,10 +210,45 @@ async function coerceObject(
 function coerceArray(data: string | object, spec: ParameterObject) {
   if (spec.in === 'query') {
     if (data == null || Array.isArray(data)) return data;
+    if (typeof data !== 'object') return [data];
+    const numericKeyedArray = arrayFromNumericKeyedObject(data, spec);
+    if (numericKeyedArray) return numericKeyedArray;
     return [data];
   }
 
   return data;
+}
+
+/**
+ * Recover an array from a numeric-keyed object produced by `qs` when the
+ * number of values exceeds its `arrayLimit` (default 20).
+ *
+ * This only applies when the parameter schema declares `maxItems`, which
+ * opts the parameter in to accepting up to that many values: the schema
+ * bound acts as the per-parameter `arrayLimit` (see issue #11412). Objects
+ * that are not dense `0..n-1` numeric-keyed mappings, and parameters
+ * without `maxItems`, are left unchanged so validation reports them as
+ * before. Values beyond `maxItems` are converted too and then rejected
+ * by schema validation.
+ */
+function arrayFromNumericKeyedObject(
+  data: object,
+  spec: ParameterObject,
+): unknown[] | undefined {
+  const schema = extractSchemaFromSpec(spec);
+  if (!schema || isReferenceObject(schema)) return undefined;
+  const maxItems = schema.maxItems;
+  if (typeof maxItems !== 'number' || maxItems < 0) return undefined;
+
+  const record = data as Record<string, unknown>;
+  const keys = Object.keys(record);
+  if (keys.length === 0) return undefined;
+  const indices = keys
+    .map(key => (/^\d+$/.test(key) ? Number(key) : NaN))
+    .sort((a, b) => a - b);
+  const isDense = indices.every((index, i) => index === i);
+  if (!isDense) return undefined;
+  return indices.map(index => record[index.toString()]);
 }
 
 function validateParam(

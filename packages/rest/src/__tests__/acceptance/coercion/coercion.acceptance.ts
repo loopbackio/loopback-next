@@ -152,6 +152,22 @@ describe('Coercion', () => {
     ) {
       return stringArray;
     }
+
+    @get('/array-parameters-from-query-with-max-items')
+    getArrayFromQueryWithMaxItems(
+      @param({
+        name: 'vendorNumbers',
+        in: 'query',
+        schema: {
+          type: 'array',
+          items: {type: 'string'},
+          maxItems: 30,
+        },
+      })
+      vendorNumbers: string[],
+    ) {
+      return vendorNumbers;
+    }
   }
 
   it('coerces parameter in path from string to number', async () => {
@@ -312,6 +328,38 @@ describe('Coercion', () => {
         .expect(200);
 
       expect(response.body).to.eql(['hello', 'loopback', 'world']);
+    });
+
+    it('accepts more than 20 values when schema maxItems allows it', async () => {
+      const vendorNumbers = Array.from({length: 21}, (_, i) =>
+        (1000000000 + i).toString(),
+      );
+      const query = vendorNumbers.map(v => `vendorNumbers=${v}`).join('&');
+      const response = await client
+        .get(`/array-parameters-from-query-with-max-items?${query}`)
+        .expect(200);
+
+      expect(response.body).to.eql(vendorNumbers);
+    });
+
+    it('rejects more values than schema maxItems allows', async () => {
+      const vendorNumbers = Array.from({length: 31}, (_, i) =>
+        (1000000000 + i).toString(),
+      );
+      const query = vendorNumbers.map(v => `vendorNumbers=${v}`).join('&');
+      const response = await client
+        .get(`/array-parameters-from-query-with-max-items?${query}`)
+        .expect(400);
+
+      expect(response.body.error.code).to.eql('INVALID_PARAMETER_VALUE');
+      expect(response.body.error.details).to.containDeep([
+        {
+          path: '',
+          code: 'maxItems',
+          message: 'must NOT have more than 30 items',
+          info: {limit: 30},
+        },
+      ]);
     });
   });
 
