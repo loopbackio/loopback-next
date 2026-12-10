@@ -40,6 +40,7 @@
     ".yo-rc.json"
   ],
   "dependencies": {
+    "@apidevtools/swagger-parser": "^12.1.0",
     "@npmcli/map-workspaces": "^6.0.1",
     "@npmcli/package-json": "^8.0.1",
     "@openapi-contrib/openapi-schema-to-json-schema": "^5.1.1",
@@ -50,7 +51,7 @@
     "change-case": "^4.1.2",
     "debug": "^4.4.3",
     "fs-extra": "^11.4.1",
-    "glob": "^13.0.6",
+    "glob": "^15.0.3",
     "inquirer-autocomplete-prompt": "^2.0.1",
     "json5": "^2.2.3",
     "latest-version": "^5.1.0",
@@ -67,7 +68,6 @@
     "spdx-license-list": "^6.12.0",
     "stringify-object": "^3.3.0",
     "strong-globalize": "^6.0.6",
-    "swagger-parser": "^10.0.3",
     "swagger2openapi": "^7.0.8",
     "tabtab": "^3.0.2",
     "terminal-link": "^5.0.0",
