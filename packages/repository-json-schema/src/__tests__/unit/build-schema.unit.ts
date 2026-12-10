@@ -629,87 +629,82 @@ describe('build-schema', () => {
       expect(key).to.equal('modelWithRelations');
     });
 
-    it('encodes a single "partial" option', () => {
+    it('returns "partial" when a single option "partial" is set', () => {
       const key = buildModelCacheKey({partial: true});
-      expect(key).to.equal('model{"partial":true}');
+      expect(key).to.equal('modelPartial');
     });
 
-    it('encodes a single "exclude" option', () => {
+    it('returns "excluding_id-_rev_" when a single option "exclude" is set', () => {
       const key = buildModelCacheKey({exclude: ['id', '_rev']});
-      expect(key).to.equal('model{"exclude":["id","_rev"]}');
+      expect(key).to.equal('modelExcluding_id-_rev_');
     });
 
-    it('encodes empty "exclude" options', () => {
+    it('does not include "exclude" in concatenated option names if it is empty', () => {
       const key = buildModelCacheKey({
         partial: true,
         exclude: [],
         includeRelations: true,
       });
-      expect(key).to.equal(
-        'model{"partial":true,"exclude":[],"includeRelations":true}',
-      );
+      expect(key).to.equal('modelPartialWithRelations');
     });
 
-    it('encodes a multi-value "optional" option', () => {
+    it('returns "optional_id-_rev_" when "optional" is set with two items', () => {
       const key = buildModelCacheKey({optional: ['id', '_rev']});
-      expect(key).to.equal('model{"optional":["id","_rev"]}');
+      expect(key).to.equal('modelOptional_id-_rev_');
     });
 
-    it('encodes empty "optional" options', () => {
+    it('does not include "optional" in concatenated option names if it is empty', () => {
       const key = buildModelCacheKey({
         partial: true,
         optional: [],
         includeRelations: true,
       });
-      expect(key).to.equal(
-        'model{"partial":true,"optional":[],"includeRelations":true}',
-      );
+      expect(key).to.equal('modelPartialWithRelations');
     });
 
-    it('encodes "partial" when "optional" is not empty', () => {
+    it('does not include "partial" in option names if "optional" is not empty', () => {
       const key = buildModelCacheKey({
         partial: true,
         optional: ['name'],
       });
-      expect(key).to.equal('model{"partial":true,"optional":["name"]}');
+      expect(key).to.equal('modelOptional_name_');
     });
 
-    it('encodes "partial" when "optional" is empty', () => {
+    it('includes "partial" in option names if "optional" is empty', () => {
       const key = buildModelCacheKey({
         partial: true,
         optional: [],
       });
-      expect(key).to.equal('model{"partial":true,"optional":[]}');
+      expect(key).to.equal('modelPartial');
     });
 
-    it('preserves option order in the encoded options', () => {
+    it('returns concatenated option names except "partial" otherwise', () => {
       const key = buildModelCacheKey({
+        // important: object keys are defined in reverse order
         partial: true,
         exclude: ['id', '_rev'],
         optional: ['name'],
         includeRelations: true,
       });
       expect(key).to.equal(
-        'model{"partial":true,"exclude":["id","_rev"],"optional":["name"],"includeRelations":true}',
+        'modelOptional_name_Excluding_id-_rev_WithRelations',
       );
     });
 
     it('includes custom title', () => {
       const key = buildModelCacheKey({title: 'NewProduct', partial: true});
-      expect(key).to.equal('model{"title":"NewProduct","partial":true}');
+      expect(key).to.equal('modelNewProductPartial');
     });
 
-    it('does not include recursive traversal state in the cache key', () => {
-      expect(buildModelCacheKey({visited: {}})).to.equal('modelOnly');
+    it('preserves the legacy key when recursive traversal state is the only option', () => {
+      expect(buildModelCacheKey({visited: {}})).to.equal('model');
       expect(
         buildModelCacheKey({includeRelations: true, visited: {}}),
       ).to.equal('modelWithRelations');
     });
 
     it('distinguishes explicitly undefined options from omitted options', () => {
-      expect(buildModelCacheKey({title: undefined})).to.equal(
-        'model{"title":{"type":"undefined"}}',
-      );
+      expect(buildModelCacheKey({title: undefined})).to.equal('model');
       expect(buildModelCacheKey({title: undefined})).to.not.equal(
         buildModelCacheKey(),
       );
