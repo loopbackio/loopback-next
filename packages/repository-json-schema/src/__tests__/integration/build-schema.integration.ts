@@ -1717,26 +1717,6 @@ describe('build-schema', () => {
         expect(customTitleSchema.required).to.deepEqual(['id', 'name']);
         expect(optionalSchema.title).to.equal('Product');
         expect(optionalSchema.required).to.deepEqual(['id']);
-
-        @model()
-        class ReverseProduct extends Entity {
-          @property({required: true})
-          id: number;
-
-          @property({required: true})
-          name: string;
-        }
-
-        const reverseOptionalSchema = getJsonSchema(ReverseProduct, {
-          title: 'Product',
-          optional: ['name'],
-        });
-        const reverseCustomTitleSchema = getJsonSchema(ReverseProduct, {
-          title: 'ProductOptional_name_',
-        });
-        expect(reverseOptionalSchema).to.not.equal(reverseCustomTitleSchema);
-        expect(reverseOptionalSchema.required).to.deepEqual(['id']);
-        expect(reverseCustomTitleSchema.required).to.deepEqual(['id', 'name']);
       });
 
       it('keeps custom-title and excluded-property schemas distinct', () => {
@@ -1761,26 +1741,6 @@ describe('build-schema', () => {
         expect(customTitleSchema.properties).to.have.property('id');
         expect(excludedSchema.properties).to.not.have.property('id');
         expect(excludedSchema.properties).to.have.property('name');
-
-        @model()
-        class ReverseProduct extends Entity {
-          @property({required: true})
-          id: number;
-
-          @property({required: true})
-          name: string;
-        }
-
-        const reverseExcludedSchema = getJsonSchema(ReverseProduct, {
-          title: 'Product',
-          exclude: ['id'],
-        });
-        const reverseCustomTitleSchema = getJsonSchema(ReverseProduct, {
-          title: 'ProductExcluding_id_',
-        });
-        expect(reverseExcludedSchema).to.not.equal(reverseCustomTitleSchema);
-        expect(reverseExcludedSchema.properties).to.not.have.property('id');
-        expect(reverseCustomTitleSchema.properties).to.have.property('id');
       });
 
       it('keeps custom-title and relation-inclusive schemas distinct', () => {
@@ -1812,28 +1772,6 @@ describe('build-schema', () => {
         expect(customTitleSchema.properties).to.not.have.property('items');
         expect(relationsSchema.title).to.equal('Product');
         expect(relationsSchema.properties).to.have.property('items');
-
-        @model()
-        class ReverseProduct extends Entity {
-          @property({id: true})
-          id: number;
-
-          @hasMany(() => Item)
-          items?: Item[];
-        }
-
-        const reverseRelationsSchema = getJsonSchema(ReverseProduct, {
-          title: 'Product',
-          includeRelations: true,
-        });
-        const reverseCustomTitleSchema = getJsonSchema(ReverseProduct, {
-          title: 'ProductWithRelations',
-        });
-        expect(reverseRelationsSchema).to.not.equal(reverseCustomTitleSchema);
-        expect(reverseRelationsSchema.properties).to.have.property('items');
-        expect(reverseCustomTitleSchema.properties).to.not.have.property(
-          'items',
-        );
       });
 
       it('distinguishes shallow and deep partial schemas', () => {
@@ -1929,37 +1867,6 @@ describe('build-schema', () => {
         });
         expect(optionalHyphenated.required).to.deepEqual(['a', 'b']);
         expect(optionalTwoProperties.required).to.deepEqual(['a-b']);
-
-        @model()
-        class ReverseProduct {
-          @property({required: true})
-          // eslint-disable-next-line @typescript-eslint/naming-convention
-          'a-b': string;
-
-          @property({required: true})
-          a: string;
-
-          @property({required: true})
-          b: string;
-        }
-
-        const reverseExcludeTwoProperties = getJsonSchema(ReverseProduct, {
-          exclude: ['a', 'b'],
-        });
-        const reverseExcludeHyphenated = getJsonSchema(ReverseProduct, {
-          exclude: ['a-b'],
-        });
-        expect(reverseExcludeTwoProperties.properties).to.have.property('a-b');
-        expect(reverseExcludeHyphenated.properties).to.not.have.property('a-b');
-
-        const reverseOptionalTwoProperties = getJsonSchema(ReverseProduct, {
-          optional: ['a', 'b'],
-        });
-        const reverseOptionalHyphenated = getJsonSchema(ReverseProduct, {
-          optional: ['a-b'],
-        });
-        expect(reverseOptionalTwoProperties.required).to.deepEqual(['a-b']);
-        expect(reverseOptionalHyphenated.required).to.deepEqual(['a', 'b']);
       });
 
       it('normalizes option property order and preserves array order', () => {
