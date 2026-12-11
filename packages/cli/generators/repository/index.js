@@ -5,6 +5,7 @@
 
 // no translate: Repository
 'use strict';
+const ast = require('ts-morph');
 const _ = require('lodash');
 const ArtifactGenerator = require('../../lib/artifact-generator');
 const fs = require('fs');
@@ -328,6 +329,39 @@ module.exports = class RepositoryGenerator extends ArtifactGenerator {
       );
     } catch (err) {
       return this.exit(err);
+    }
+
+    const modelDirPath = 'src/models';
+    const modelFilesPath = fs.readdirSync(modelDirPath);
+    const project = new ast.Project({
+      manipulationSettings: {
+        indentationText: ast.IndentationText.TwoSpaces,
+        insertSpaceAfterOpeningAndBeforeClosingNonemptyBraces: false,
+        newLineKind: ast.NewLineKind.LineFeed,
+        quoteKind: ast.QuoteKind.Single,
+      },
+    });
+    const dsBasedModels = [];
+    modelFilesPath.forEach(modeFilePath => {
+      const pFile = project.addSourceFileAtPath(
+        `${modelDirPath}/${modeFilePath}`,
+      );
+      const repoClass = pFile.getClasses()[0];
+
+      if (
+        pFile
+          .getText()
+          .includes(
+            this.options.datasource || this.artifactInfo.dataSourceName,
+          ) &&
+        repoClass
+      ) {
+        dsBasedModels.push(repoClass.getName());
+      }
+    });
+
+    if (dsBasedModels.length && this.options.all) {
+      modelList = dsBasedModels;
     }
 
     if (this.options.model) {
