@@ -1613,5 +1613,511 @@ describe('build-schema', () => {
       const schema2 = getJsonSchema(TestModel, {title: 'Second'});
       expect(schema2.title).to.equal('Second');
     });
+
+    context('cache key collisions', () => {
+      it('keeps colliding schemas distinct and preserves the first legacy alias', () => {
+        @model({title: 'Product'})
+        class Product extends Entity {
+          @property({required: true})
+          id: number;
+
+          @property({required: true})
+          name: string;
+        }
+
+        @model({title: 'Product'})
+        class ReverseProduct extends Entity {
+          @property({required: true})
+          id: number;
+
+          @property({required: true})
+          name: string;
+        }
+
+        const customTitleSchema = getJsonSchema(Product, {
+          title: 'ProductPartial',
+        });
+        const partialSchema = getJsonSchema(Product, {
+          title: 'Product',
+          partial: true,
+        });
+
+        expect(customTitleSchema).to.not.equal(partialSchema);
+        expect(customTitleSchema.title).to.equal('ProductPartial');
+        expect(customTitleSchema.required).to.deepEqual(['id', 'name']);
+        expect(partialSchema.title).to.equal('Product');
+        expect(partialSchema.required).to.be.undefined();
+        expect(getJsonSchema(Product, {title: 'ProductPartial'})).to.equal(
+          customTitleSchema,
+        );
+        expect(
+          getJsonSchema(Product, {title: 'Product', partial: true}),
+        ).to.equal(partialSchema);
+
+        const reversePartialSchema = getJsonSchema(ReverseProduct, {
+          title: 'Product',
+          partial: true,
+        });
+        const reverseCustomTitleSchema = getJsonSchema(ReverseProduct, {
+          title: 'ProductPartial',
+        });
+
+        expect(reversePartialSchema.title).to.equal('Product');
+        expect(reversePartialSchema.required).to.be.undefined();
+        expect(reverseCustomTitleSchema.title).to.equal('ProductPartial');
+        expect(reverseCustomTitleSchema.required).to.deepEqual(['id', 'name']);
+        expect(
+          getJsonSchema(ReverseProduct, {
+            title: 'Product',
+            partial: true,
+          }),
+        ).to.equal(reversePartialSchema);
+        expect(
+          getJsonSchema(ReverseProduct, {title: 'ProductPartial'}),
+        ).to.equal(reverseCustomTitleSchema);
+
+        const productMetadata = MetadataInspector.getClassMetadata(
+          JSON_SCHEMA_KEY,
+          Product,
+          {ownMetadataOnly: true},
+        );
+        const reverseProductMetadata = MetadataInspector.getClassMetadata(
+          JSON_SCHEMA_KEY,
+          ReverseProduct,
+          {ownMetadataOnly: true},
+        );
+        expect(productMetadata?.modelProductPartial).to.equal(
+          customTitleSchema,
+        );
+        expect(reverseProductMetadata?.modelProductPartial).to.equal(
+          reversePartialSchema,
+        );
+      });
+
+      it('keeps custom-title and optional schemas distinct', () => {
+        @model()
+        class Product extends Entity {
+          @property({required: true})
+          id: number;
+
+          @property({required: true})
+          name: string;
+        }
+
+        const customTitleSchema = getJsonSchema(Product, {
+          title: 'ProductOptional_name_',
+        });
+        const optionalSchema = getJsonSchema(Product, {
+          title: 'Product',
+          optional: ['name'],
+        });
+
+        expect(customTitleSchema).to.not.equal(optionalSchema);
+        expect(customTitleSchema.title).to.equal('ProductOptional_name_');
+        expect(customTitleSchema.required).to.deepEqual(['id', 'name']);
+        expect(optionalSchema.title).to.equal('Product');
+        expect(optionalSchema.required).to.deepEqual(['id']);
+      });
+
+      it('keeps custom-title and excluded-property schemas distinct', () => {
+        @model()
+        class Product extends Entity {
+          @property({required: true})
+          id: number;
+
+          @property({required: true})
+          name: string;
+        }
+
+        const customTitleSchema = getJsonSchema(Product, {
+          title: 'ProductExcluding_id_',
+        });
+        const excludedSchema = getJsonSchema(Product, {
+          title: 'Product',
+          exclude: ['id'],
+        });
+
+        expect(customTitleSchema).to.not.equal(excludedSchema);
+        expect(customTitleSchema.properties).to.have.property('id');
+        expect(excludedSchema.properties).to.not.have.property('id');
+        expect(excludedSchema.properties).to.have.property('name');
+      });
+
+      it('keeps custom-title and relation-inclusive schemas distinct', () => {
+        @model()
+        class Item extends Entity {
+          @property({id: true})
+          id: number;
+        }
+
+        @model()
+        class Product extends Entity {
+          @property({id: true})
+          id: number;
+
+          @hasMany(() => Item)
+          items?: Item[];
+        }
+
+        const customTitleSchema = getJsonSchema(Product, {
+          title: 'ProductWithRelations',
+        });
+        const relationsSchema = getJsonSchema(Product, {
+          title: 'Product',
+          includeRelations: true,
+        });
+
+        expect(customTitleSchema).to.not.equal(relationsSchema);
+        expect(customTitleSchema.title).to.equal('ProductWithRelations');
+        expect(customTitleSchema.properties).to.not.have.property('items');
+        expect(relationsSchema.title).to.equal('Product');
+        expect(relationsSchema.properties).to.have.property('items');
+      });
+
+      it('distinguishes shallow and deep partial schemas', () => {
+        @model()
+        class Address {
+          @property({required: true})
+          street: string;
+        }
+
+        @model()
+        class Product {
+          @property({required: true})
+          address: Address;
+        }
+
+        const shallowPartialSchema = getJsonSchema(Product, {partial: true});
+        const deepPartialSchema = getJsonSchema(Product, {partial: 'deep'});
+        const shallowAddressSchema = shallowPartialSchema.definitions
+          ?.Address as JsonSchema;
+        const deepAddressSchema = deepPartialSchema.definitions
+          ?.AddressPartial as JsonSchema;
+
+        expect(shallowPartialSchema).to.not.equal(deepPartialSchema);
+        expect(shallowAddressSchema.required).to.deepEqual(['street']);
+        expect(deepAddressSchema.required).to.be.undefined();
+        expect(getJsonSchema(Product, {partial: true})).to.equal(
+          shallowPartialSchema,
+        );
+        expect(getJsonSchema(Product, {partial: 'deep'})).to.equal(
+          deepPartialSchema,
+        );
+      });
+
+      it('reuses cached nested schemas and preserves recursive traversal', () => {
+        @model()
+        class Node {
+          @property({required: true})
+          name: string;
+
+          @property(() => Node)
+          next?: Node;
+        }
+
+        @model()
+        class Tree {
+          @property(() => Node)
+          root: Node;
+        }
+
+        const treeSchema = getJsonSchema(Tree, {partial: 'deep'});
+        const nodeSchema = getJsonSchema(Node, {partial: 'deep'});
+
+        expect(treeSchema.definitions?.NodePartial).to.equal(nodeSchema);
+        expect(nodeSchema.properties?.next).to.deepEqual({
+          $ref: '#/definitions/NodePartial',
+        });
+        expect(getJsonSchema(Tree, {partial: 'deep'})).to.equal(treeSchema);
+        expect(getJsonSchema(Node, {partial: 'deep'})).to.equal(nodeSchema);
+      });
+
+      it('preserves property-name boundaries in optional and exclude arrays', () => {
+        @model()
+        class Product {
+          @property({required: true})
+          // eslint-disable-next-line @typescript-eslint/naming-convention
+          'a-b': string;
+
+          @property({required: true})
+          a: string;
+
+          @property({required: true})
+          b: string;
+        }
+
+        const excludeHyphenated = getJsonSchema(Product, {
+          exclude: ['a-b'],
+        });
+        const excludeTwoProperties = getJsonSchema(Product, {
+          exclude: ['a', 'b'],
+        });
+        expect(excludeHyphenated.properties).to.not.have.property('a-b');
+        expect(excludeHyphenated.properties).to.have.property('a');
+        expect(excludeHyphenated.properties).to.have.property('b');
+        expect(excludeTwoProperties.properties).to.have.property('a-b');
+        expect(excludeTwoProperties.properties).to.not.have.property('a');
+        expect(excludeTwoProperties.properties).to.not.have.property('b');
+
+        const optionalHyphenated = getJsonSchema(Product, {
+          optional: ['a-b'],
+        });
+        const optionalTwoProperties = getJsonSchema(Product, {
+          optional: ['a', 'b'],
+        });
+        expect(optionalHyphenated.required).to.deepEqual(['a', 'b']);
+        expect(optionalTwoProperties.required).to.deepEqual(['a-b']);
+      });
+
+      it('normalizes option property order and preserves array order', () => {
+        @model()
+        class Item extends Entity {
+          @property({id: true})
+          id: number;
+        }
+
+        @model()
+        class Product extends Entity {
+          @property({required: true})
+          id: number;
+
+          @property({required: true})
+          name: string;
+
+          @hasMany(() => Item)
+          items?: Item[];
+        }
+
+        const firstSchema = getJsonSchema(Product, {
+          partial: true,
+          includeRelations: true,
+        });
+        expect(
+          getJsonSchema(Product, {
+            includeRelations: true,
+            partial: true,
+          }),
+        ).to.equal(firstSchema);
+
+        const firstCombinedSchema = getJsonSchema(Product, {
+          title: 'OrderedProduct',
+          exclude: ['id'],
+          optional: ['name'],
+          includeRelations: true,
+          partial: true,
+        });
+        expect(
+          getJsonSchema(Product, {
+            partial: true,
+            includeRelations: true,
+            optional: ['name'],
+            exclude: ['id'],
+            title: 'OrderedProduct',
+          }),
+        ).to.equal(firstCombinedSchema);
+
+        const excludeIdName = getJsonSchema(Product, {
+          exclude: ['id', 'name'],
+        });
+        const excludeNameId = getJsonSchema(Product, {
+          exclude: ['name', 'id'],
+        });
+        expect(excludeIdName).to.not.equal(excludeNameId);
+        expect(excludeIdName.description).to.endWith(
+          "schemaOptions: { exclude: [ 'id', 'name' ] })",
+        );
+        expect(excludeNameId.description).to.endWith(
+          "schemaOptions: { exclude: [ 'name', 'id' ] })",
+        );
+
+        const optionalIdName = getJsonSchema(Product, {
+          optional: ['id', 'name'],
+        });
+        const optionalNameId = getJsonSchema(Product, {
+          optional: ['name', 'id'],
+        });
+        expect(optionalIdName).to.not.equal(optionalNameId);
+        expect(optionalIdName.title).to.equal('ProductOptional_id-name_');
+        expect(optionalNameId.title).to.equal('ProductOptional_name-id_');
+        expect(optionalIdName.description).to.endWith(
+          "schemaOptions: { optional: [ 'id', 'name' ] })",
+        );
+        expect(optionalNameId.description).to.endWith(
+          "schemaOptions: { optional: [ 'name', 'id' ] })",
+        );
+      });
+
+      it('preserves cache reuse for empty arrays with partial and relations', () => {
+        @model()
+        class Item extends Entity {
+          @property({id: true})
+          id: number;
+        }
+
+        @model()
+        class Product extends Entity {
+          @property({id: true})
+          id: number;
+
+          @hasMany(() => Item)
+          items?: Item[];
+        }
+
+        const emptyOptional = getJsonSchema(Product, {optional: []});
+        expect(getJsonSchema(Product, {exclude: []})).to.equal(emptyOptional);
+
+        const partialWithEmptyExclude = getJsonSchema(Product, {
+          partial: true,
+          exclude: [],
+          includeRelations: true,
+        });
+        expect(
+          getJsonSchema(Product, {
+            includeRelations: true,
+            optional: [],
+            partial: true,
+          }),
+        ).to.equal(partialWithEmptyExclude);
+
+        @model()
+        class ReverseProduct extends Entity {
+          @property({id: true})
+          id: number;
+
+          @hasMany(() => Item)
+          items?: Item[];
+        }
+
+        const emptyExclude = getJsonSchema(ReverseProduct, {exclude: []});
+        expect(getJsonSchema(ReverseProduct, {optional: []})).to.equal(
+          emptyExclude,
+        );
+        const partialWithEmptyOptional = getJsonSchema(ReverseProduct, {
+          optional: [],
+          includeRelations: true,
+          partial: true,
+        });
+        expect(
+          getJsonSchema(ReverseProduct, {
+            partial: true,
+            exclude: [],
+            includeRelations: true,
+          }),
+        ).to.equal(partialWithEmptyOptional);
+      });
+
+      it('preserves partial false cache reuse and first-generated descriptions', () => {
+        @model()
+        class ForwardProduct extends Entity {
+          @property({required: true})
+          id: number;
+
+          @property({required: true})
+          name: string;
+        }
+
+        const generatedWithPartial = getJsonSchema(ForwardProduct, {
+          partial: true,
+          optional: ['name'],
+        });
+        expect(generatedWithPartial.description).to.endWith(
+          "schemaOptions: { optional: [ 'name' ] })",
+        );
+        expect(
+          getJsonSchema(ForwardProduct, {
+            partial: false,
+            optional: ['name'],
+          }),
+        ).to.equal(generatedWithPartial);
+        expect(getJsonSchema(ForwardProduct, {optional: ['name']})).to.equal(
+          generatedWithPartial,
+        );
+
+        @model()
+        class ReverseProduct extends Entity {
+          @property({required: true})
+          id: number;
+
+          @property({required: true})
+          name: string;
+        }
+
+        const generatedWithPartialFalse = getJsonSchema(ReverseProduct, {
+          partial: false,
+          optional: ['name'],
+        });
+        expect(generatedWithPartialFalse.description).to.endWith(
+          "schemaOptions: { partial: false, optional: [ 'name' ] })",
+        );
+        expect(
+          getJsonSchema(ReverseProduct, {
+            partial: true,
+            optional: ['name'],
+          }),
+        ).to.equal(generatedWithPartialFalse);
+        expect(getJsonSchema(ReverseProduct, {optional: ['name']})).to.equal(
+          generatedWithPartialFalse,
+        );
+
+        const explicitFalse = getJsonSchema(ReverseProduct, {
+          partial: false,
+        });
+        expect(explicitFalse.required).to.deepEqual(['id', 'name']);
+        expect(explicitFalse.description).to.endWith(
+          'schemaOptions: { partial: false })',
+        );
+      });
+
+      it('keeps legacy metadata entries for existing cache consumers', () => {
+        @model()
+        class Product extends Entity {
+          @property({id: true})
+          id: number;
+
+          @property({required: true})
+          name: string;
+        }
+
+        const modelOnly = getJsonSchema(Product);
+        const partial = getJsonSchema(Product, {partial: true});
+        const optional = getJsonSchema(Product, {optional: ['name']});
+        const excluded = getJsonSchema(Product, {exclude: ['id']});
+        const withRelations = getJsonSchema(Product, {
+          includeRelations: true,
+        });
+        const customTitle = getJsonSchema(Product, {title: 'CustomProduct'});
+        const metadata = MetadataInspector.getClassMetadata(
+          JSON_SCHEMA_KEY,
+          Product,
+          {ownMetadataOnly: true},
+        );
+
+        expect(metadata?.modelOnly).to.equal(modelOnly);
+        expect(metadata?.modelPartial).to.equal(partial);
+        expect(metadata?.modelOptional_name_).to.equal(optional);
+        expect(metadata?.modelExcluding_id_).to.equal(excluded);
+        expect(metadata?.modelWithRelations).to.equal(withRelations);
+        expect(metadata?.modelCustomProduct).to.equal(customTitle);
+      });
+
+      it('keeps cache entries isolated between model constructors', () => {
+        @model()
+        class FirstProduct {}
+
+        @model()
+        class SecondProduct {}
+
+        const firstSchema = getJsonSchema(FirstProduct, {title: 'Shared'});
+        const secondSchema = getJsonSchema(SecondProduct, {title: 'Shared'});
+
+        expect(getJsonSchema(FirstProduct, {title: 'Shared'})).to.equal(
+          firstSchema,
+        );
+        expect(getJsonSchema(SecondProduct, {title: 'Shared'})).to.equal(
+          secondSchema,
+        );
+        expect(firstSchema).to.not.equal(secondSchema);
+      });
+    });
   });
 });
