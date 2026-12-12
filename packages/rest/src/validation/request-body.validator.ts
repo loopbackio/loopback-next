@@ -55,7 +55,10 @@ export async function validateRequestBody(
       parameterName: 'request body',
     });
   }
-  if (!required && !body.value) return;
+  // Only an absent body may be omitted when the body is optional. `null` is a JSON
+  // value, not an absent body, so it still has to satisfy the schema (OpenAPI and
+  // JSON Schema do not treat null as equivalent to a missing value).
+  if (!required && body.value === undefined) return;
 
   const schema = body.schema;
   /* istanbul ignore if */
