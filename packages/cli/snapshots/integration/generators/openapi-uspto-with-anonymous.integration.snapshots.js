@@ -220,7 +220,7 @@ oa_citations
 
 
 exports[`openapi-generator uspto with anonymous generates all the proper files 3`] = `
-import {api, operation, param, requestBody} from '@loopback/rest';
+import {api, operation, param} from '@loopback/rest';
 import {DataSetList} from '../models/data-set-list.model';
 
 /**
