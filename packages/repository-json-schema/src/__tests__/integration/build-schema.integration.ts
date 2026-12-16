@@ -1694,6 +1694,137 @@ describe('build-schema', () => {
         );
       });
 
+      it('respects replacement of the owning legacy metadata entry', () => {
+        @model({title: 'Product'})
+        class Product extends Entity {
+          @property({required: true})
+          id: number;
+
+          @property({required: true})
+          name: string;
+        }
+
+        const ownerSchema = getJsonSchema(Product, {
+          title: 'ProductPartial',
+        });
+        const collidingSchema = getJsonSchema(Product, {
+          title: 'Product',
+          partial: true,
+        });
+        const metadata = MetadataInspector.getClassMetadata(
+          JSON_SCHEMA_KEY,
+          Product,
+          {ownMetadataOnly: true},
+        );
+        if (!metadata) throw new Error('Expected JSON schema metadata');
+
+        const replacementSchema: JsonSchema = {title: 'ReplacementProduct'};
+        metadata.modelProductPartial = replacementSchema;
+
+        expect(getJsonSchema(Product, {title: 'ProductPartial'})).to.equal(
+          replacementSchema,
+        );
+        expect(getJsonSchema(Product, {title: 'ProductPartial'})).to.equal(
+          replacementSchema,
+        );
+        expect(ownerSchema).to.not.equal(replacementSchema);
+        expect(
+          getJsonSchema(Product, {title: 'Product', partial: true}),
+        ).to.equal(collidingSchema);
+
+        const replacementAfterMapChange: JsonSchema = {
+          title: 'ReplacementAfterMapChange',
+        };
+        MetadataInspector.defineMetadata(
+          JSON_SCHEMA_KEY,
+          {modelProductPartial: replacementAfterMapChange},
+          Product,
+        );
+        expect(getJsonSchema(Product, {title: 'ProductPartial'})).to.equal(
+          replacementAfterMapChange,
+        );
+
+        const regeneratedCollidingSchema = getJsonSchema(Product, {
+          title: 'Product',
+          partial: true,
+        });
+        expect(regeneratedCollidingSchema).to.not.equal(
+          replacementAfterMapChange,
+        );
+        expect(regeneratedCollidingSchema.title).to.equal('Product');
+        expect(regeneratedCollidingSchema.required).to.be.undefined();
+        expect(
+          getJsonSchema(Product, {title: 'Product', partial: true}),
+        ).to.equal(regeneratedCollidingSchema);
+      });
+
+      it('regenerates an owning schema after its legacy metadata entry is deleted', () => {
+        @model({title: 'Product'})
+        class Product extends Entity {
+          @property({required: true})
+          id: number;
+
+          @property({required: true})
+          name: string;
+        }
+
+        const originalSchema = getJsonSchema(Product, {
+          title: 'ProductPartial',
+        });
+        const collidingSchema = getJsonSchema(Product, {
+          title: 'Product',
+          partial: true,
+        });
+        const metadata = MetadataInspector.getClassMetadata(
+          JSON_SCHEMA_KEY,
+          Product,
+          {ownMetadataOnly: true},
+        );
+        if (!metadata) throw new Error('Expected JSON schema metadata');
+
+        delete metadata.modelProductPartial;
+        expect(metadata).to.not.have.property('modelProductPartial');
+
+        const regeneratedSchema = getJsonSchema(Product, {
+          title: 'ProductPartial',
+        });
+
+        expect(regeneratedSchema).to.not.equal(originalSchema);
+        expect(metadata.modelProductPartial).to.equal(regeneratedSchema);
+        expect(getJsonSchema(Product, {title: 'ProductPartial'})).to.equal(
+          regeneratedSchema,
+        );
+        expect(
+          getJsonSchema(Product, {title: 'Product', partial: true}),
+        ).to.equal(collidingSchema);
+
+        Reflector.deleteMetadata(JSON_SCHEMA_KEY.key, Product);
+        const regeneratedCollidingSchema = getJsonSchema(Product, {
+          title: 'Product',
+          partial: true,
+        });
+        const resetMetadata = MetadataInspector.getClassMetadata(
+          JSON_SCHEMA_KEY,
+          Product,
+          {ownMetadataOnly: true},
+        );
+        if (!resetMetadata) throw new Error('Expected JSON schema metadata');
+
+        expect(regeneratedCollidingSchema).to.not.equal(collidingSchema);
+        expect(regeneratedCollidingSchema.required).to.be.undefined();
+        expect(resetMetadata).to.not.have.property('modelProductPartial');
+
+        const regeneratedOwnerSchema = getJsonSchema(Product, {
+          title: 'ProductPartial',
+        });
+        expect(resetMetadata.modelProductPartial).to.equal(
+          regeneratedOwnerSchema,
+        );
+        expect(
+          getJsonSchema(Product, {title: 'Product', partial: true}),
+        ).to.equal(regeneratedCollidingSchema);
+      });
+
       it('keeps custom-title and optional schemas distinct', () => {
         @model()
         class Product extends Entity {

@@ -95,6 +95,7 @@ export interface JsonSchemaOptions<T extends object> {
 interface JsonSchemaCacheState {
   schemas: Map<string, JsonSchema>;
   legacyKeyOwners: Map<string, string>;
+  metadata: object | undefined;
 }
 
 // JSON_SCHEMA_KEY is a public metadata cache with legacy string keys. Keep
@@ -152,14 +153,24 @@ function buildModelCacheIdentity<T extends object>(
   return JSON.stringify([buildModelCacheKey(options), identityOptions]);
 }
 
-function getJsonSchemaCacheState(cache: object): JsonSchemaCacheState {
-  let state = jsonSchemaCacheStates.get(cache);
+function getJsonSchemaCacheState(
+  ctor: object,
+  metadata: object | undefined,
+): JsonSchemaCacheState {
+  let state = jsonSchemaCacheStates.get(ctor);
   if (!state) {
     state = {
       schemas: new Map(),
       legacyKeyOwners: new Map(),
+      metadata,
     };
-    jsonSchemaCacheStates.set(cache, state);
+    jsonSchemaCacheStates.set(ctor, state);
+  } else if (state.metadata !== metadata) {
+    // Replacing the public metadata object invalidates the private identity
+    // cache too. Retain key ownership so a colliding identity cannot adopt the
+    // replacement entry that belongs to another identity.
+    state.schemas.clear();
+    state.metadata = metadata;
   }
   return state;
 }
@@ -178,17 +189,31 @@ export function getJsonSchema<T extends object>(
   let cached = MetadataInspector.getClassMetadata(JSON_SCHEMA_KEY, ctor, {
     ownMetadataOnly: true,
   });
+  const state = getJsonSchemaCacheState(ctor, cached);
 
   if (cached) {
-    const state = getJsonSchemaCacheState(cached);
-    const schema = state.schemas.get(identity);
-    if (schema) return schema;
+    const legacyKeyOwner = state.legacyKeyOwners.get(key);
+
+    if (legacyKeyOwner === identity) {
+      // The public metadata entry remains authoritative for its owner. Keep
+      // the private identity cache synchronized with external replacements,
+      // and discard a stale private value when the entry was deleted.
+      const legacySchema = cached[key];
+      if (legacySchema) {
+        state.schemas.set(identity, legacySchema);
+        return legacySchema;
+      }
+      state.schemas.delete(identity);
+    } else {
+      const schema = state.schemas.get(identity);
+      if (schema) return schema;
+    }
 
     // Adopt metadata seeded by existing consumers or created before this
     // identity index was populated. Once adopted, later colliding identities
     // are kept separately in `schemas`.
     const legacySchema = cached[key];
-    if (legacySchema && !state.legacyKeyOwners.has(key)) {
+    if (legacySchema && legacyKeyOwner === undefined) {
       state.schemas.set(identity, legacySchema);
       state.legacyKeyOwners.set(key, identity);
       return legacySchema;
@@ -205,11 +230,11 @@ export function getJsonSchema<T extends object>(
     ownMetadataOnly: true,
   });
   if (!cached) {
-    cached = {[key]: schema};
+    cached = {};
     MetadataInspector.defineMetadata(JSON_SCHEMA_KEY.key, cached, ctor);
+    state.metadata = cached;
   }
 
-  const state = getJsonSchemaCacheState(cached);
   state.schemas.set(identity, schema);
 
   // Preserve first-generated-wins behavior for the legacy metadata key. If
