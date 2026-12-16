@@ -1,7 +1,7 @@
 {
   "name": "@loopback/tsdocs",
   "description": "A package to generate api docs using Microsoft api-extractor and api-documenter",
-  "version": "8.0.1",
+  "version": "8.0.2",
   "keywords": [
     "LoopBack",
     "Apidocs",
@@ -49,8 +49,8 @@
   ],
   "dependencies": {
     "@lerna/project": "^6.4.1",
-    "@microsoft/api-documenter": "^7.30.21",
-    "@microsoft/api-extractor": "^7.60.2",
+    "@microsoft/api-documenter": "^7.30.22",
+    "@microsoft/api-extractor": "^7.61.0",
     "@npmcli/map-workspaces": "^6.0.1",
     "@npmcli/package-json": "^8.0.1",
     "debug": "^4.4.3",
@@ -58,10 +58,10 @@
     "tslib": "^2.9.1"
   },
   "devDependencies": {
-    "@loopback/build": "^13.0.1",
+    "@loopback/build": "^13.0.2",
     "@loopback/eslint-config": "^17.0.0",
-    "@loopback/testlab": "^9.0.1",
-    "@loopback/tsdocs-monorepo": "^0.7.1",
+    "@loopback/testlab": "^9.0.2",
+    "@loopback/tsdocs-monorepo": "^0.7.2",
     "@types/debug": "^4.1.13",
     "@types/fs-extra": "^11.0.4",
     "@types/node": "^20.19.43",
