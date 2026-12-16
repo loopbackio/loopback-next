@@ -360,7 +360,7 @@ module.exports = class RepositoryGenerator extends ArtifactGenerator {
       }
     });
 
-    if (dsBasedModels.length && this.options.all) {
+    if (this.options.all && this.options.datasource) {
       modelList = dsBasedModels;
     }
 
