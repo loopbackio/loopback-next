@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [9.0.2](https://github.com/loopbackio/loopback-next/compare/@loopback/repository@9.0.1...@loopback/repository@9.0.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* **repository:** allow [@property](https://github.com/property).array on nullable array properties ([5189ea2](https://github.com/loopbackio/loopback-next/commit/5189ea2423cebbe29deb4ad8707e1da4486f334a)), closes [#8466](https://github.com/loopbackio/loopback-next/issues/8466)
+
+
+
+
+
 ## [9.0.1](https://github.com/loopbackio/loopback-next/compare/@loopback/repository@9.0.0...@loopback/repository@9.0.1) (2026-11-15)
 
 **Note:** Version bump only for package @loopback/repository

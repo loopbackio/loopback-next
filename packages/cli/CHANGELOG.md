@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.0.2](https://github.com/loopbackio/loopback-next/compare/@loopback/cli@8.0.1...@loopback/cli@8.0.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* add quotes to defaultFn in model property generation ([959f3e8](https://github.com/loopbackio/loopback-next/commit/959f3e845616230dc9062bb870c9acc487ac44af))
+* **cli:** replace deprecated swagger-parser and upgrade glob to v15 ([#11946](https://github.com/loopbackio/loopback-next/issues/11946)) ([cebce89](https://github.com/loopbackio/loopback-next/commit/cebce89f2217f026f84f90f20bf368802d176fda))
+
+
+
+
+
 ## [8.0.1](https://github.com/loopbackio/loopback-next/compare/@loopback/cli@8.0.0...@loopback/cli@8.0.1) (2026-11-15)
 
 **Note:** Version bump only for package @loopback/cli

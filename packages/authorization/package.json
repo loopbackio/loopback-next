@@ -1,7 +1,7 @@
 {
   "name": "@loopback/authorization",
   "description": "A LoopBack component for authorization support.",
-  "version": "0.17.1",
+  "version": "0.17.2",
   "keywords": [
     "LoopBack",
     "Authorization"
@@ -43,14 +43,14 @@
     "@loopback/core": "^7.0.0"
   },
   "dependencies": {
-    "@loopback/security": "^0.13.1",
+    "@loopback/security": "^0.13.2",
     "debug": "^4.4.3",
     "tslib": "^2.9.1"
   },
   "devDependencies": {
-    "@loopback/build": "^13.0.1",
-    "@loopback/core": "^8.0.1",
-    "@loopback/testlab": "^9.0.1",
+    "@loopback/build": "^13.0.2",
+    "@loopback/core": "^8.0.2",
+    "@loopback/testlab": "^9.0.2",
     "@types/debug": "^4.1.13",
     "@types/node": "^20.19.43",
     "casbin": "^5.51.1"

@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [9.0.2](https://github.com/loopbackio/loopback-next/compare/@loopback/context@9.0.1...@loopback/context@9.0.2) (2026-12-16)
+
+
+### Bug Fixes
+
+* **context:** skip source scan for classes without a base class ([9f3ed74](https://github.com/loopbackio/loopback-next/commit/9f3ed743809f85d955cf6f89016fefd2a0266680)), closes [#11878](https://github.com/loopbackio/loopback-next/issues/11878)
+
+
+
+
+
 ## [9.0.1](https://github.com/loopbackio/loopback-next/compare/@loopback/context@9.0.0...@loopback/context@9.0.1) (2026-11-15)
 
 **Note:** Version bump only for package @loopback/context
