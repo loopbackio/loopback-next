@@ -282,6 +282,35 @@ details.
   }
   ```
 
+### Using the built-in error code mapping
+
+A custom `reject` action can use the `mapErrorCodeToStatusCode` helper from
+`@loopback/rest` to reuse the default mapping when choosing an HTTP status code:
+
+```ts
+import {Provider} from '@loopback/core';
+import {mapErrorCodeToStatusCode, Reject, RestBindings} from '@loopback/rest';
+
+export class CustomRejectProvider implements Provider<Reject> {
+  value(): Reject {
+    return ({response}, error) => {
+      const err = error as Error & {
+        code?: string;
+        status?: number;
+        statusCode?: number;
+      };
+      if (!err.status && !err.statusCode && err.code) {
+        err.statusCode = mapErrorCodeToStatusCode(err.code);
+      }
+      response.statusCode = err.statusCode || err.status || 500;
+      response.end();
+    };
+  }
+}
+
+app.bind(RestBindings.SequenceActions.REJECT).toProvider(CustomRejectProvider);
+```
+
 During development and testing, it may be useful to see all error details in the
 HTTP response returned by the server. This behavior can be enabled by enabling
 the `debug` flag in error-handler configuration as shown in the code example
