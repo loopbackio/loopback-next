@@ -166,10 +166,15 @@ function getJsonSchemaCacheState(
     };
     jsonSchemaCacheStates.set(ctor, state);
   } else if (state.metadata !== metadata) {
-    // Replacing the public metadata object invalidates the private identity
-    // cache too. Retain key ownership so a colliding identity cannot adopt the
-    // replacement entry that belongs to another identity.
+    // A change to public metadata invalidates the private identity cache too.
+    // When one map replaces another, retain ownership so a colliding identity
+    // cannot adopt the replacement entry that belongs to another identity.
     state.schemas.clear();
+    if (state.metadata !== undefined && metadata === undefined) {
+      // Deleting the metadata key entirely starts a fresh cache, including
+      // legacy-key ownership. Initial absence does not enter this branch.
+      state.legacyKeyOwners.clear();
+    }
     state.metadata = metadata;
   }
   return state;

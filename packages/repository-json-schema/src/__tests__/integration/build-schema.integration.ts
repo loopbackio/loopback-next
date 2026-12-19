@@ -1781,6 +1781,7 @@ describe('build-schema', () => {
           {ownMetadataOnly: true},
         );
         if (!metadata) throw new Error('Expected JSON schema metadata');
+        expect(metadata.modelProductPartial).to.equal(originalSchema);
 
         delete metadata.modelProductPartial;
         expect(metadata).to.not.have.property('modelProductPartial');
@@ -1798,7 +1799,15 @@ describe('build-schema', () => {
           getJsonSchema(Product, {title: 'Product', partial: true}),
         ).to.equal(collidingSchema);
 
-        Reflector.deleteMetadata(JSON_SCHEMA_KEY.key, Product);
+        expect(
+          Reflector.deleteMetadata(JSON_SCHEMA_KEY.key, Product),
+        ).to.be.true();
+        expect(
+          MetadataInspector.getClassMetadata(JSON_SCHEMA_KEY, Product, {
+            ownMetadataOnly: true,
+          }),
+        ).to.be.undefined();
+
         const regeneratedCollidingSchema = getJsonSchema(Product, {
           title: 'Product',
           partial: true,
@@ -1811,13 +1820,22 @@ describe('build-schema', () => {
         if (!resetMetadata) throw new Error('Expected JSON schema metadata');
 
         expect(regeneratedCollidingSchema).to.not.equal(collidingSchema);
+        expect(regeneratedCollidingSchema.title).to.equal('Product');
         expect(regeneratedCollidingSchema.required).to.be.undefined();
-        expect(resetMetadata).to.not.have.property('modelProductPartial');
+        expect(resetMetadata.modelProductPartial).to.equal(
+          regeneratedCollidingSchema,
+        );
 
         const regeneratedOwnerSchema = getJsonSchema(Product, {
           title: 'ProductPartial',
         });
+        expect(regeneratedOwnerSchema).to.not.equal(originalSchema);
+        expect(regeneratedOwnerSchema.title).to.equal('ProductPartial');
+        expect(regeneratedOwnerSchema.required).to.deepEqual(['id', 'name']);
         expect(resetMetadata.modelProductPartial).to.equal(
+          regeneratedCollidingSchema,
+        );
+        expect(getJsonSchema(Product, {title: 'ProductPartial'})).to.equal(
           regeneratedOwnerSchema,
         );
         expect(
