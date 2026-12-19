@@ -31,11 +31,16 @@ const modelList = [
     view: false,
     schema: 'Patient'
   },
-    {
+  {
     name:'Appointment',
     view: false,
     schema: 'Appointment'
-  }
+  },
+  {
+    name: 'MedicalRecord',
+    view: false,
+    schema: 'MedicalRecord',
+  },
 ];
 // In real model definitions, the schema is contained in options->connectorName->schema
 const fullDefinitions = [
@@ -132,68 +137,192 @@ const fullDefinitions = [
       },
     },
   },
-    {
-    'name': 'Doctor',
+  {
+    name: 'Doctor',
     className: 'Doctor',
     modelBaseClass: 'Entity',
     isModelBaseBuiltin: true,
     options: {
       relations: {
-        doctorRel: { model: 'Doctor', type: 'belongsTo', foreignKey: 'reportsTo' },
-      }
-    },
-    'properties': {
-      'id': {
-        'type': 'Number',
-        'length': null,
-        'precision': null,
-        'required': false,
-        'scale': 0,
-      'id': 1,
+        doctorRel: {model: 'Doctor', type: 'belongsTo', foreignKey: 'reportsTo'},
+        subordinatesRel: {
+          model: 'Doctor',
+          type: 'hasMany',
+          foreignKey: 'reportsTo',
+        },
+        appointmentsRel: {
+          model: 'Appointment',
+          type: 'hasMany',
+          foreignKey: 'doctorId',
+        },
+        reviewedAppointmentsRel: {
+          model: 'Appointment',
+          type: 'hasMany',
+          foreignKey: 'reviewerDoctorId',
+        },
       },
-      'name': {
-        'type': 'String',
-        'required': false,
-        'length': 45,
-        'precision': null,
-        'scale': null,
+    },
+    properties: {
+      id: {
+        type: 'Number',
+        length: null,
+        precision: null,
+        required: false,
+        scale: 0,
+        id: 1,
+      },
+      name: {
+        type: 'String',
+        required: false,
+        length: 45,
+        precision: null,
+        scale: null,
       },
       reportsTo: {
-        type: "number",
+        type: 'number',
         precision: 10,
         scale: 0,
         generated: 0,
-        mysql: "{columnName: 'reportsTo', dataType: 'int', dataLength: null, dataPrecision: 10, dataScale: 0, nullable: 'Y', generated: 0}",
-        tsType: 'number'
-      }
+        mysql:
+          "{columnName: 'reportsTo', dataType: 'int', dataLength: null, dataPrecision: 10, dataScale: 0, nullable: 'Y', generated: 0}",
+        tsType: 'number',
+      },
     },
     allowAdditionalProperties: true,
     modelSettings: {
       settings: {
         idInjection: false,
         relations: {
-          doctorRel: {model: 'Doctor', type: 'belongsTo', foreignKey: 'reportsTo'},
-        }
-      }
-    }
+          doctorRel: {
+            model: 'Doctor',
+            type: 'belongsTo',
+            foreignKey: 'reportsTo',
+          },
+          subordinatesRel: {
+            model: 'Doctor',
+            type: 'hasMany',
+            foreignKey: 'reportsTo',
+          },
+          appointmentsRel: {
+            model: 'Appointment',
+            type: 'hasMany',
+            foreignKey: 'doctorId',
+          },
+          reviewedAppointmentsRel: {
+            model: 'Appointment',
+            type: 'hasMany',
+            foreignKey: 'reviewerDoctorId',
+          },
+        },
+      },
+    },
   },
   {
-    'name': 'Patient',
-    'properties': {
-      'pid': {
-        'type': 'Number',
-        'length': null,
-        'precision': null,
-        'required': false,
-        'scale': 0,
-        'id': 1,
+    name: 'Patient',
+    className: 'Patient',
+    modelBaseClass: 'Entity',
+    isModelBaseBuiltin: true,
+    options: {
+      relations: {
+        medicalRecordRel: {
+          model: 'MedicalRecord',
+          type: 'hasOne',
+          foreignKey: 'patientId',
+        },
+        appointmentsRel: {
+          model: 'Appointment',
+          type: 'hasMany',
+          foreignKey: 'patientId',
+        },
       },
-      'name': {
-        'type': 'String',
-        'required': false,
-        'length': 45,
-        'precision': null,
-        'scale': null,
+    },
+    properties: {
+      pid: {
+        type: 'Number',
+        length: null,
+        precision: null,
+        required: false,
+        scale: 0,
+        id: 1,
+      },
+      name: {
+        type: 'String',
+        required: false,
+        length: 45,
+        precision: null,
+        scale: null,
+      },
+    },
+    allowAdditionalProperties: true,
+    modelSettings: {
+      settings: {
+        idInjection: false,
+        relations: {
+          medicalRecordRel: {
+            model: 'MedicalRecord',
+            type: 'hasOne',
+            foreignKey: 'patientId',
+          },
+          appointmentsRel: {
+            model: 'Appointment',
+            type: 'hasMany',
+            foreignKey: 'patientId',
+          },
+        },
+      },
+    },
+  },
+  {
+    name: 'MedicalRecord',
+    className: 'MedicalRecord',
+    modelBaseClass: 'Entity',
+    isModelBaseBuiltin: true,
+    options: {
+      relations: {
+        patientRel: {
+          model: 'Patient',
+          type: 'belongsTo',
+          foreignKey: 'patientId',
+        },
+      },
+    },
+    properties: {
+      id: {
+        type: 'Number',
+        length: null,
+        precision: null,
+        required: false,
+        scale: 0,
+        id: 1,
+      },
+      notes: {
+        type: 'String',
+        required: false,
+        length: 255,
+        precision: null,
+        scale: null,
+      },
+      patientId: {
+        type: 'number',
+        precision: 10,
+        scale: 0,
+        generated: 0,
+        mysql:
+          "{columnName: 'patientId', dataType: 'int', dataLength: null, dataPrecision: 10, dataScale: 0, nullable: 'Y', generated: 0}",
+        tsType: 'number',
+      },
+    },
+    allowAdditionalProperties: true,
+    modelSettings: {
+      settings: {
+        idInjection: false,
+        relations: {
+          patientRel: {
+            model: 'Patient',
+            type: 'belongsTo',
+            foreignKey: 'patientId',
+          },
+        },
       },
     },
   },
@@ -204,47 +333,85 @@ const fullDefinitions = [
     isModelBaseBuiltin: true,
     options: {
       relations: {
-        doctorIdRel: { model: 'Doctor', type: 'belongsTo', foreignKey: 'doctorId' },
-        patientIdRel: { model: 'Patient', type: 'belongsTo', foreignKey: 'patientId' }
-      }
+        doctorIdRel: {
+          model: 'Doctor',
+          type: 'belongsTo',
+          foreignKey: 'doctorId',
+        },
+        reviewerDoctorIdRel: {
+          model: 'Doctor',
+          type: 'belongsTo',
+          foreignKey: 'reviewerDoctorId',
+        },
+        patientIdRel: {
+          model: 'Patient',
+          type: 'belongsTo',
+          foreignKey: 'patientId',
+        },
+      },
     },
     properties: {
       id: {
-        type: "number",
+        type: 'number',
         precision: 10,
         scale: 0,
         generated: 1,
         id: 1,
-        mysql: "{columnName: 'id', dataType: 'int', dataLength: null, dataPrecision: 10, dataScale: 0, nullable: 'N', generated: 1}",
-        tsType: 'number'
+        mysql:
+          "{columnName: 'id', dataType: 'int', dataLength: null, dataPrecision: 10, dataScale: 0, nullable: 'N', generated: 1}",
+        tsType: 'number',
       },
       patientId: {
-        type: "number",
+        type: 'number',
         precision: 10,
         scale: 0,
         generated: 0,
-        mysql: "{columnName: 'patientId', dataType: 'int', dataLength: null, dataPrecision: 10, dataScale: 0, nullable: 'Y', generated: 0}",
-        tsType: 'number'
+        mysql:
+          "{columnName: 'patientId', dataType: 'int', dataLength: null, dataPrecision: 10, dataScale: 0, nullable: 'Y', generated: 0}",
+        tsType: 'number',
       },
       doctorId: {
-        type: "number",
+        type: 'number',
         precision: 10,
         scale: 0,
         generated: 0,
-        mysql: "{columnName: 'doctorId', dataType: 'int', dataLength: null, dataPrecision: 10, dataScale: 0, nullable: 'Y', generated: 0}",
-        tsType: 'number'
-      }
+        mysql:
+          "{columnName: 'doctorId', dataType: 'int', dataLength: null, dataPrecision: 10, dataScale: 0, nullable: 'Y', generated: 0}",
+        tsType: 'number',
+      },
+      reviewerDoctorId: {
+        type: 'number',
+        precision: 10,
+        scale: 0,
+        generated: 0,
+        mysql:
+          "{columnName: 'reviewerDoctorId', dataType: 'int', dataLength: null, dataPrecision: 10, dataScale: 0, nullable: 'Y', generated: 0}",
+        tsType: 'number',
+      },
     },
     allowAdditionalProperties: true,
     modelSettings: {
       settings: {
         idInjection: false,
         relations: {
-          doctorIdRel: {model: 'Doctor', type: 'belongsTo', foreignKey: 'doctorId'},
-          patientIdRel: {model: 'Patient', type: 'belongsTo', foreignKey: 'patientId'}
-        }
-      }
-    }
+          doctorIdRel: {
+            model: 'Doctor',
+            type: 'belongsTo',
+            foreignKey: 'doctorId',
+          },
+          reviewerDoctorIdRel: {
+            model: 'Doctor',
+            type: 'belongsTo',
+            foreignKey: 'reviewerDoctorId',
+          },
+          patientIdRel: {
+            model: 'Patient',
+            type: 'belongsTo',
+            foreignKey: 'patientId',
+          },
+        },
+      },
+    },
   },
 ];
 
