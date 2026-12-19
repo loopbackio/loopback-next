@@ -51,7 +51,7 @@
     "change-case": "^4.1.2",
     "debug": "^4.4.3",
     "fs-extra": "^11.4.1",
-    "glob": "^15.0.3",
+    "glob": "^15.0.9",
     "inquirer-autocomplete-prompt": "^2.0.1",
     "json5": "^2.2.3",
     "latest-version": "^5.1.0",
