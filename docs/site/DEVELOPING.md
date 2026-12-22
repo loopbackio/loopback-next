@@ -641,6 +641,10 @@ This section must start with the upper case text `BREAKING CHANGE` followed by a
 colon (`:`) and a space (``). A description must be provided, describing what
 has changed and how to migrate from older versions.
 
+The footer is the only way to mark a breaking change. The release tooling does
+not recognize the `!` shorthand in the header (`feat!:` or `feat(core)!:`), so a
+commit that uses only `!` is released as a normal feature or fix.
+
 ### Tools to help generate a commit message
 
 This repository has [commitizen](https://github.com/commitizen/cz-cli) support
@@ -746,20 +750,83 @@ When we are ready to tag and publish a release, run the following commands:
 ```sh
 cd loopback-next
 git checkout master
-git pull
+git pull --tags
+npm ci
 npm run release
 ```
 
-The `release` script will automatically perform the tasks for all packages:
+Use a full clone with all release tags (not `git clone --depth`). The release
+works out each package's next version from the commits since its last release
+tag (`<package-name>@<version>`), so a shallow clone or missing tags give wrong
+versions. Use `npm ci` rather than `npm i` so the lockfile is not rewritten:
+Lerna refuses to version a working tree with uncommitted changes.
 
-- Clean up `node_modules`
-- Install/link dependencies
-- Transpile TypeScript files into JavaScript
-- Run mocha tests
-- Check lint (eslint and prettier) issues
+The `release` script performs these steps for all packages, and stops at the
+first one that fails:
 
-If all steps are successful, it prompts you to publish packages into npm
-repository.
+1. `prerelease`: build all packages, run the mocha tests (including the CI-only
+   ones) and check lint (eslint and prettier) issues.
+2. `node bin/sync-peer-deps.js release`: update the internal peer dependencies
+   for the new major versions this release makes, and commit the change (see
+   [Peer dependencies on other LoopBack packages](#peer-dependencies-on-other-loopback-packages)).
+3. `lerna version`: bump package versions from the conventional commits, update
+   the changelogs, commit `chore: publish release`, tag it, and push the commits
+   and tags to GitHub.
+4. `lerna publish from-git`: publish the tagged versions to the npm registry.
+
+### Peer dependencies on other LoopBack packages
+
+Lerna updates `dependencies` and `devDependencies` between monorepo packages
+when it bumps versions, but never `peerDependencies`: moving a peer range to a
+new major version is a breaking change for the package that declares it.
+
+`bin/sync-peer-deps.js` keeps the `@loopback/*` peer dependencies of published
+packages on the latest major version of the package they point to. Peer ranges
+always move to the new major only (for example `^8.0.0`, or `^0.14.0` for a
+`0.x` package); they are never widened to accept two majors.
+
+- `node bin/sync-peer-deps.js check` runs in CI and fails when a peer range is
+  behind the version of that package in the repository, for example
+  `"@loopback/core": "^7.0.0"` while `@loopback/core` is at `8.0.2`.
+- `node bin/sync-peer-deps.js fix` moves those ranges to the current major and
+  commits the change. Use it when `check` fails. It needs the release tags
+  (`git fetch --tags`) to tell corrections from breaking changes, see below.
+- `node bin/sync-peer-deps.js release` runs as part of `npm run release`, before
+  `lerna version`. It predicts which packages the release bumps to a new major,
+  with the same conventional commit rules as Lerna, and moves the peer ranges
+  that point at them to the new major. Moving a peer to a new major makes the
+  dependent package breaking too, so the script repeats this for the dependents
+  of the dependents (for example `@loopback/core` → `@loopback/authentication` →
+  `@loopback/authentication-jwt`). Do not run it outside a release: its peer
+  ranges point at versions that exist only once `lerna version` has run.
+
+Add `--dry-run` to `fix` or `release` to print the planned changes without
+writing or committing anything.
+
+Moving a peer range is not always a breaking change:
+
+- **Correction** (`fix:` commit, patch release): the package's current release
+  line was released together with, or after, the major its peer points at. For
+  example, `@loopback/rest@16.0.0` was released together with
+  `@loopback/core@8.0.0` but still asked for `@loopback/core ^7.0.0`. Nobody can
+  rely on the old range, because installing the matching versions of both fails
+  with a peer conflict, so tightening it only fixes a mistake. `fix` decides
+  this from the release tags that started both release lines.
+- **Breaking change** (commit with a `BREAKING CHANGE:` footer, major release, a
+  minor release for `0.x` packages): the package's release line is older than
+  the peer's major, so users may be on the old combination. `release` always
+  makes these, because it moves peers to majors that this release creates. `fix`
+  makes these too when a tag is missing, to be safe.
+
+When `fix` finds both kinds, it makes one commit for each.
+
+Pull requests with breaking changes do not need to update the peer dependencies
+of other packages; the release takes care of it.
+
+If the release stops after step 2 but before `lerna version` pushes anything,
+the peer dependency commit is left on your local `master` only. You can run
+`npm run release` again (the script finds nothing left to update), or drop the
+commit with `git reset --hard origin/master` before starting over.
 
 ## Adding a new package
 
