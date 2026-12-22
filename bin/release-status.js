@@ -185,7 +185,9 @@ const diagnose = facts => {
       'partly-published',
       `${unpublished.length} package(s) from this release are not on the ` +
         `registry yet: ${summarizeList(unpublished)}. Publishing again ` +
-        'skips the ones already there.',
+        'skips the ones already there. If the Publish workflow is still ' +
+        'running or waiting for approval on GitHub, let it finish instead; ' +
+        'if it failed, re-run it there, or publish from here.',
       'npm run release -- --from publish',
       true,
     );

@@ -16,6 +16,13 @@
  *     Start at a later stage, e.g. after fixing whatever stopped an earlier
  *     run. `npm run release:status` tells you which stage to start from.
  *
+ *   npm run release -- --until <stage>
+ *     Stop after a stage. `--until version` leaves publishing to the
+ *     `Publish` GitHub Actions workflow (.github/workflows/publish.yml),
+ *     which starts when the release commit reaches master.
+ *
+ *   `--from` and `--until` can be combined.
+ *
  * Each stage is also an npm script of its own (see the `STAGES` table), so it
  * can be run by hand. When a stage fails, the runner stops and prints the
  * advice of `npm run release:status`.
@@ -59,19 +66,39 @@ const STAGES = [
 // Pure helpers
 // -----------------------------------------------------------------------------
 
-/** The stages to run when starting at `from` (all of them by default). */
-const stagesFrom = (stages, from) =>
-  from === undefined
-    ? stages
-    : stages.slice(stages.findIndex(s => s.name === from));
+const stageIndex = (stages, name) => stages.findIndex(s => s.name === name);
 
-/** Value of `--from <stage>` or `--from=<stage>` in argv, if any. */
-const parseFrom = argv => {
-  const i = argv.findIndex(
-    arg => arg === '--from' || arg.startsWith('--from='),
+/**
+ * The stages from `from` to `until`, both included. Either may be left
+ * undefined to mean the first or the last stage.
+ */
+const selectStages = (stages, {from, until}) =>
+  stages.slice(
+    from === undefined ? 0 : stageIndex(stages, from),
+    until === undefined ? stages.length : stageIndex(stages, until) + 1,
   );
+
+/** Value of `--<name> <value>` or `--<name>=<value>` in argv, if any. */
+const parseOption = (argv, name) => {
+  const flag = `--${name}`;
+  const i = argv.findIndex(arg => arg === flag || arg.startsWith(`${flag}=`));
   if (i === -1) return undefined;
   return argv[i].includes('=') ? argv[i].split('=')[1] : argv[i + 1];
+};
+
+/** Error message for bad `--from` / `--until` values, or undefined. */
+const validateRange = (stages, {from, until}) => {
+  const names = stages.map(s => s.name);
+  const unknown = [from, until].filter(
+    name => name !== undefined && !names.includes(name),
+  );
+  if (unknown.length) {
+    return `Unknown stage "${unknown[0]}". Stages: ${names.join(', ')}`;
+  }
+  if (selectStages(stages, {from, until}).length === 0) {
+    return `--from ${from} comes after --until ${until}`;
+  }
+  return undefined;
 };
 
 /** `12345` ms -> `12s`, `754321` ms -> `12m 34s`. */
@@ -137,18 +164,18 @@ function runStages(stages) {
 }
 
 async function main(argv = process.argv.slice(2)) {
-  const from = parseFrom(argv);
-  if (from !== undefined && !STAGES.some(s => s.name === from)) {
-    console.error(
-      'Unknown stage "%s". Stages: %s',
-      from,
-      STAGES.map(s => s.name).join(', '),
-    );
+  const range = {
+    from: parseOption(argv, 'from'),
+    until: parseOption(argv, 'until'),
+  };
+  const error = validateRange(STAGES, range);
+  if (error) {
+    console.error(error);
     return false;
   }
 
   const started = Date.now();
-  const failure = runStages(stagesFrom(STAGES, from));
+  const failure = runStages(selectStages(STAGES, range));
 
   if (failure) {
     // Explain where things stand; never act on it automatically here.
@@ -158,10 +185,19 @@ async function main(argv = process.argv.slice(2)) {
     return {exitCode: failure.code};
   }
 
-  console.log(`✓ Release finished in ${formatDuration(Date.now() - started)}`);
+  const done =
+    range.until === undefined ? 'Release' : `Stages up to ${range.until}`;
+  console.log(`✓ ${done} finished in ${formatDuration(Date.now() - started)}`);
   return true;
 }
 
-module.exports = {STAGES, stagesFrom, parseFrom, formatDuration, main};
+module.exports = {
+  STAGES,
+  selectStages,
+  parseOption,
+  validateRange,
+  formatDuration,
+  main,
+};
 
 runMain(module, main);
