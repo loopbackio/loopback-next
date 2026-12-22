@@ -751,8 +751,14 @@ When we are ready to tag and publish a release, run the following commands:
 cd loopback-next
 git checkout master
 git pull --tags
-npm run release
+npm run release -- --until version
 ```
+
+This makes the release (versions, changelogs, tags) on your machine and pushes
+it. Publishing to npm then happens in the
+[`Publish` GitHub Actions workflow](#publishing-from-github-actions), which
+starts when the `chore: publish release` commit reaches `master`. Approve it in
+the Actions tab when it asks.
 
 Use a full clone with all release tags (not `git clone --depth`). The release
 works out each package's next version from the commits since its last release
@@ -775,11 +781,58 @@ next (see
 | 4 publish | `release:publish` | `lerna publish from-git`: publish the tagged versions to the npm registry. Versions that are already published are skipped, so this stage is safe to run again.                      |
 
 To start at a later stage, for example after fixing what stopped an earlier run,
-pass `--from` with the stage name:
+pass `--from` with the stage name. To stop after a stage, pass `--until`. The
+two can be combined:
 
 ```sh
-npm run release -- --from version
+npm run release -- --from version --until version
 ```
+
+Running `npm run release` without `--until` also publishes from your machine,
+which needs `npm login`. Use that only as a fallback when the workflow cannot
+publish.
+
+### Publishing from GitHub Actions
+
+`.github/workflows/publish.yml` publishes with
+[npm trusted publishing](https://docs.npmjs.com/trusted-publishers): npm accepts
+an OIDC token from GitHub Actions instead of an npm token, so no npm token is
+stored anywhere, and every package gets a provenance statement linking it to the
+workflow run that built it.
+
+The workflow runs on pushes to `master` whose head commit is a
+`chore: publish release` commit, and can be started by hand (Actions tab, "Run
+workflow") to retry a publish that failed part-way. It installs, builds, runs
+`npm run release:publish` (`lerna publish from-git`), and finally runs
+`npm run release:status`, which fails the job if any package of the release is
+still missing from npm. Versions already on npm are skipped, so re-running the
+workflow is always safe. It runs in the `npm-publish` environment, so a
+maintainer has to approve each run.
+
+One-time setup:
+
+1. In the repository settings, create the `npm-publish` environment, add
+   required reviewers, and limit it to the `master` branch.
+2. Shortly before the first release published this way (npm expires a trust
+   configuration that is not used to publish within two days), make every
+   published package trust the workflow. This needs npm 11.15.0 or later and an
+   npm account with 2FA and write access to the packages:
+
+   ```sh
+   npm run release:trust              # print the npm trust commands
+   npm run release:trust -- --run     # run them; approve 2FA once
+   ```
+
+   npm asks for 2FA on the first package. Choose to skip 2FA for 5 minutes on
+   the npm website and the rest go through.
+
+3. Once a release has been published by the workflow, consider setting each
+   package's publishing access on npmjs.com to "Require two-factor
+   authentication and disallow tokens".
+
+A new package cannot trust the workflow until it exists on npm. Publish its
+first version by hand, then run `npm run release:trust -- --run` (or the
+`npm trust` command it prints for that package).
 
 ### Recovering from a failed release
 
@@ -795,7 +848,7 @@ yourself. The release prints the same advice when a stage fails.
 | The peer dependency commit is local; `lerna version` did not finish | `npm run release -- --from version`                                                                | yes              |
 | `lerna version` committed and tagged but did not push               | `git push --follow-tags origin master && npm run release -- --from publish`                        | yes              |
 | The release commit is on GitHub but some tags are not               | `git push --follow-tags origin master`                                                             | yes              |
-| Some packages of the release are not on npm yet                     | `npm run release -- --from publish`                                                                | yes              |
+| Some packages of the release are not on npm yet                     | Let the `Publish` workflow finish, or re-run it; or `npm run release -- --from publish`            | yes              |
 | `master` is behind GitHub and has no local commits                  | `git pull --ff-only --tags`                                                                        | yes              |
 | Someone pushed to `master` after the peer dependency commit         | `git reset --hard origin/master && git pull --tags && npm run release`                             | no               |
 | Someone pushed to `master` after `lerna version` tagged locally     | Sort it out by hand: the local tags point at a commit that will not be on `master`                 | no               |
