@@ -10,7 +10,7 @@
     "postinstall": "npm run update-ts-project-refs",
     "update-ts-project-refs": "node bin/update-ts-project-refs.js",
     "prerelease": "npm run build:full && cross-env CI=1 npm run mocha && npm run lint",
-    "release": "cross-env CI=1 lerna version && lerna publish from-git --yes",
+    "release": "node bin/sync-peer-deps.js release && cross-env CI=1 lerna version && lerna publish from-git --yes",
     "version": "npm run version:update-cli-template-deps && npm run version:save-cli-metadata",
     "version:update-cli-template-deps": "node bin/update-template-deps",
     "version:save-cli-metadata": "npm exec -c \"cross-env LANG=en bin/cli-main.js --meta\" -w @loopback/cli",
@@ -71,6 +71,7 @@
     "mem-fs-editor": "^9.7.0",
     "open-cli": "^9.0.0",
     "prettier": "^3.8.3",
+    "semver": "^7.8.6",
     "typescript": "npm:@typescript/typescript6@~6.0.2"
   },
   "engineStrict": true,
