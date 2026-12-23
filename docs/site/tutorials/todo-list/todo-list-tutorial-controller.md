@@ -202,6 +202,14 @@ Here are some new requests you can try out:
 
 And there you have it! You now have the power to define APIs for related models!
 
+### Add automated tests
+
+The complete TodoList example (`lb4 example todo-list`) includes automated
+tests. If you extend the Todo app using commands such as `lb4 controller`, add
+your own tests for the new TodoList routes. Use the
+[example's acceptance tests](https://github.com/loopbackio/loopback-next/tree/master/examples/todo-list/src/__tests__/acceptance)
+as a starting point, then run `npm test` from your app's root directory.
+
 ### Navigation
 
 Previous step: [Add Model Relations](todo-list-tutorial-relations.md)
