@@ -346,5 +346,18 @@ describe('model generator using --config option', () => {
 
       assert.fileContent(expectedModelFile, /defaultFn: 'CURRENT_TIMESTAMP'/);
     });
+
+    it('creates a model with an array of buffer property', async () => {
+      await testUtils
+        .executeGenerator(generator)
+        .inDir(sandbox.path, () => testUtils.givenLBProject(sandbox.path))
+        .withArguments([
+          '--config',
+          '{"name":"test", "base":"Entity", "properties": {"data": {"type": "array", "itemType": "buffer"}}}',
+          '--yes',
+        ]);
+      assert.file(expectedModelFile);
+      assert.fileContent(expectedModelFile, /data\?: Buffer\[\];/);
+    });
   });
 });
