@@ -92,6 +92,17 @@ export interface JsonSchemaOptions<T extends object> {
   visited?: {[key: string]: JsonSchema};
 }
 
+interface JsonSchemaCacheState {
+  schemas: Map<string, JsonSchema>;
+  legacyKeyOwners: Map<string, string>;
+  metadata: object | undefined;
+}
+
+// JSON_SCHEMA_KEY is a public metadata cache with legacy string keys. Keep
+// cache identities separate from those keys so a custom title can never
+// collide with a new identity format.
+const jsonSchemaCacheStates = new WeakMap<object, JsonSchemaCacheState>();
+
 /**
  * @internal
  */
@@ -103,10 +114,70 @@ export function buildModelCacheKey<T extends object>(
     return 'modelOnly';
   }
 
-  // New key schema: use the same suffix as we use for schema title
-  // For example: "modelPartialWithRelations"
-  // Note this new key schema preserves the old key "modelWithRelations"
+  // Keep the legacy key format because it is used by consumers of
+  // JSON_SCHEMA_KEY metadata. More precise identities are maintained in a
+  // private cache alongside the metadata map.
   return 'model' + (options.title ?? '') + getTitleSuffix(options);
+}
+
+function buildModelCacheIdentity<T extends object>(
+  options: JsonSchemaOptions<T> = {},
+): string {
+  const identityOptions: {
+    title?: string;
+    partial?: boolean | 'deep';
+    exclude?: (keyof T)[];
+    optional?: (keyof T)[];
+    includeRelations?: boolean;
+  } = {};
+
+  if (options.title) identityOptions.title = options.title;
+
+  if (options.optional?.length) {
+    // A non-empty optional list overrides partial in the original cache
+    // identity. Keep that reuse behavior, including for partial: false.
+    identityOptions.optional = options.optional;
+  } else if (options.partial) {
+    // `true` and `'deep'` produce different nested schemas, even though the
+    // legacy title suffix is the same.
+    identityOptions.partial = options.partial;
+  }
+
+  if (options.exclude?.length) identityOptions.exclude = options.exclude;
+  if (options.includeRelations) identityOptions.includeRelations = true;
+
+  // The legacy key preserves existing distinctions such as modelOnly vs
+  // model (options supplied but no suffix), and the ordered object above
+  // canonicalizes option property order. Array order remains observable in
+  // titles and descriptions, so it is preserved.
+  return JSON.stringify([buildModelCacheKey(options), identityOptions]);
+}
+
+function getJsonSchemaCacheState(
+  ctor: object,
+  metadata: object | undefined,
+): JsonSchemaCacheState {
+  let state = jsonSchemaCacheStates.get(ctor);
+  if (!state) {
+    state = {
+      schemas: new Map(),
+      legacyKeyOwners: new Map(),
+      metadata,
+    };
+    jsonSchemaCacheStates.set(ctor, state);
+  } else if (state.metadata !== metadata) {
+    // A change to public metadata invalidates the private identity cache too.
+    // When one map replaces another, retain ownership so a colliding identity
+    // cannot adopt the replacement entry that belongs to another identity.
+    state.schemas.clear();
+    if (state.metadata !== undefined && metadata === undefined) {
+      // Deleting the metadata key entirely starts a fresh cache, including
+      // legacy-key ownership. Initial absence does not enter this branch.
+      state.legacyKeyOwners.clear();
+    }
+    state.metadata = metadata;
+  }
+  return state;
 }
 
 /**
@@ -118,29 +189,71 @@ export function getJsonSchema<T extends object>(
   ctor: Function & {prototype: T},
   options?: JsonSchemaOptions<T>,
 ): JsonSchema {
-  // In the near future the metadata will be an object with
-  // different titles as keys
-  const cached = MetadataInspector.getClassMetadata(JSON_SCHEMA_KEY, ctor, {
+  const key = buildModelCacheKey(options);
+  const identity = buildModelCacheIdentity(options);
+  let cached = MetadataInspector.getClassMetadata(JSON_SCHEMA_KEY, ctor, {
     ownMetadataOnly: true,
   });
-  const key = buildModelCacheKey(options);
-  let schema = cached?.[key];
+  const state = getJsonSchemaCacheState(ctor, cached);
 
-  if (!schema) {
-    // Create new json schema from model
-    // if not found in cache for specific key
-    schema = modelToJsonSchema(ctor, options);
-    if (cached) {
-      // Add a new key to the cached schema of the model
-      cached[key] = schema;
+  if (cached) {
+    const legacyKeyOwner = state.legacyKeyOwners.get(key);
+
+    if (legacyKeyOwner === identity) {
+      // The public metadata entry remains authoritative for its owner. Keep
+      // the private identity cache synchronized with external replacements,
+      // and discard a stale private value when the entry was deleted.
+      const legacySchema = cached[key];
+      if (legacySchema) {
+        state.schemas.set(identity, legacySchema);
+        return legacySchema;
+      }
+      state.schemas.delete(identity);
     } else {
-      // Define new metadata and set in cache
-      MetadataInspector.defineMetadata(
-        JSON_SCHEMA_KEY.key,
-        {[key]: schema},
-        ctor,
-      );
+      const schema = state.schemas.get(identity);
+      if (schema) return schema;
     }
+
+    // Adopt metadata seeded by existing consumers or created before this
+    // identity index was populated. Once adopted, later colliding identities
+    // are kept separately in `schemas`.
+    const legacySchema = cached[key];
+    if (legacySchema && legacyKeyOwner === undefined) {
+      state.schemas.set(identity, legacySchema);
+      state.legacyKeyOwners.set(key, identity);
+      return legacySchema;
+    }
+  }
+
+  // Pass the original options through unchanged. Cache normalization must not
+  // alter schema generation or generated descriptions.
+  const schema = modelToJsonSchema(ctor, options);
+
+  // A recursive call may have created metadata while this schema was being
+  // generated, so read the current cache again before updating it.
+  cached = MetadataInspector.getClassMetadata(JSON_SCHEMA_KEY, ctor, {
+    ownMetadataOnly: true,
+  });
+  if (!cached) {
+    cached = {};
+    MetadataInspector.defineMetadata(JSON_SCHEMA_KEY.key, cached, ctor);
+    state.metadata = cached;
+  }
+
+  state.schemas.set(identity, schema);
+
+  // Preserve first-generated-wins behavior for the legacy metadata key. If
+  // the same identity is generated recursively, allow it to update its entry
+  // after schema generation completes. `getJsonSchema()` itself always uses
+  // the unambiguous identity index.
+  const currentOwner = state.legacyKeyOwners.get(key);
+  if (currentOwner === undefined) {
+    state.legacyKeyOwners.set(key, identity);
+    cached[key] = schema;
+  } else if (currentOwner === identity) {
+    // Recursive generation can first cache a visited placeholder, then finish
+    // the same schema identity. Keep the completed schema in metadata.
+    cached[key] = schema;
   }
 
   return schema;
