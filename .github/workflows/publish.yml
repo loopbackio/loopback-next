@@ -1,0 +1,75 @@
+name: Publish
+
+# Publishes the packages of a release to npm with trusted publishing (OIDC):
+# no npm token is stored anywhere. See "Releasing new versions" in
+# docs/site/DEVELOPING.md.
+#
+# The release itself (version bumps, changelogs, tags) is still made by a
+# maintainer with `npm run release -- --until version`. When that release
+# commit reaches master, this workflow publishes the tagged versions.
+#
+# Each package on npmjs.com must trust this repository, this workflow file
+# (`publish.yml`) and the `npm-publish` environment. All three must match
+# exactly, or npm rejects the publish.
+
+on:
+  push:
+    branches: [master]
+  # To re-run a publish that failed part-way. Versions already on npm are
+  # skipped, so this is always safe.
+  workflow_dispatch:
+
+permissions: {}
+
+# Never run two publishes at once, and never cancel one half-way.
+concurrency:
+  group: npm-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Publish to npm
+    # Only for release commits made by `lerna version` (see lerna.json), only
+    # on master, and never on forks.
+    if: >-
+      github.repository == 'loopbackio/loopback-next' &&
+      github.ref == 'refs/heads/master' &&
+      (github.event_name == 'workflow_dispatch' ||
+       startsWith(github.event.head_commit.message, 'chore: publish release'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Protected environment: configure required reviewers in the repository
+    # settings so a maintainer approves every publish.
+    environment: npm-publish
+    permissions:
+      contents: read
+      # Lets the job request the OIDC token npm uses instead of an npm token.
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # `lerna publish from-git` reads the release tags at HEAD, and the
+          # status check compares them with GitHub.
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.23.5 # LTS
+          # No `registry-url`: it injects a NODE_AUTH_TOKEN that would be
+          # used instead of OIDC. No cache: never cache in release builds.
+      - name: Use an npm version that supports trusted publishing
+        # Trusted publishing needs npm 11.5.1 or later.
+        run: npm install --global npm@^11.5.1
+      - name: Install dependencies
+        run: npm ci
+      - name: Build
+        # Packages are published from their compiled `dist` folders, and the
+        # webpack example bundles them when it is packed.
+        run: npm run build
+      - name: Publish
+        run: npm run release:publish
+      - name: Verify every package is on npm
+        # `lerna publish` leaves `gitHead` fields in package.json files;
+        # discard them so the status check only looks at the release.
+        run: |
+          git checkout -- .
+          npm run release:status

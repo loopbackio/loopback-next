@@ -131,6 +131,8 @@ jobs:
           node packages/build/bin/run-prettier --check "**/*.ts" "**/*.js" "**/*.md" "!docs/**/*.md"
       - name: Verify package metadata
         run: node bin/check-package-metadata.js
+      - name: Verify internal peer dependencies
+        run: node bin/sync-peer-deps.js check
 
   commit-lint:
     name: Commit Lint
