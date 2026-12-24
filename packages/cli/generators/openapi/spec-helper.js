@@ -213,6 +213,8 @@ function buildMethodSpec(controllerSpec, op, options) {
   let args = [];
   let interfaceArgs = [];
   const namedParameters = [];
+  // The controller's own argument names, which its implementation passes on
+  const implementationArgs = [];
   const parameters = op.spec.parameters;
   // Keep track of param names to avoid duplicates
   const paramNames = {};
@@ -220,6 +222,7 @@ function buildMethodSpec(controllerSpec, op, options) {
   if (parameters) {
     args = parameters.map(p => {
       const {paramType, argName} = buildParameter(p, paramNames, comments);
+      implementationArgs.push(argName);
       const paramJson = printSpecObject(p);
       const optionalType = !p.required ? ' | undefined' : '';
       return `@param(${paramJson}) ${argName}: ${paramType.signature}${optionalType}`;
@@ -268,6 +271,7 @@ function buildMethodSpec(controllerSpec, op, options) {
     args.push(
       `@requestBody(${bodySpecJson}) ${bodyParam}: ${bodyType.signature}`,
     );
+    implementationArgs.push(bodyParam);
     interfaceArgs.push(`${bodyParam}: ${bodyType.signature}`);
     namedParameters.push({
       paramName: 'requestBody',
@@ -350,22 +354,12 @@ function buildMethodSpec(controllerSpec, op, options) {
     methodSpec.implementation = op.spec['x-implementation'];
   }
   if (!methodSpec.implementation) {
-    const methodParameters = {};
-    methodParameters[methodName] = [];
-    if (parameters) {
-      parameters.forEach(param => {
-        methodParameters[methodName].push(param.name);
-      });
-    }
-    if (op.spec.requestBody) {
-      methodParameters[methodName].push('_requestBody');
-    }
     controllerSpec.serviceClassNameCamelCase = camelCase(
       controllerSpec.serviceClassName,
     );
     methodSpec.implementation = `return this.${
       controllerSpec.serviceClassNameCamelCase
-    }.${methodName}(${methodParameters[methodName].join(', ')});`;
+    }.${methodName}(${implementationArgs.join(', ')});`;
   }
   return methodSpec;
 
