@@ -104,6 +104,65 @@ describe('primitive types with enum', () => {
   });
 });
 
+describe('nullable types', () => {
+  it('maps nullable string', () => {
+    expectMapping({type: 'string', nullable: true}, 'string | null');
+  });
+
+  it('maps nullable string with null default', () => {
+    expectMapping(
+      {type: 'string', nullable: true, default: null},
+      'string | null = null',
+      {includeDefault: true},
+    );
+  });
+
+  it('maps nullable enum', () => {
+    expectMapping(
+      {type: 'string', nullable: true, enum: ['A', 'B']},
+      "'A' | 'B' | null",
+    );
+  });
+
+  it('maps nullable array', () => {
+    expectMapping(
+      {type: 'array', nullable: true, items: {type: 'string'}},
+      'string[] | null',
+    );
+  });
+
+  it('maps array with nullable items', () => {
+    expectMapping(
+      {type: 'array', items: {type: 'string', nullable: true}},
+      '(string | null)[]',
+    );
+  });
+
+  it('maps nullable composite type', () => {
+    expectMapping(
+      {nullable: true, oneOf: [{type: 'string'}, {type: 'number'}]},
+      'string | number | null',
+    );
+  });
+
+  it('maps nullable property with null default in a class model', () => {
+    const schema = {
+      type: 'object',
+      properties: {
+        endpoint: {type: 'string', nullable: true, default: null},
+      },
+    };
+    const typeSpec = mapSchemaType(schema, {
+      objectTypeMapping: new Map([
+        [schema, {name: 'TestObject', className: 'TestObject'}],
+      ]),
+    });
+    expect(typeSpec.properties[0].signature).to.equal(
+      'endpoint?: string | null = null;',
+    );
+  });
+});
+
 describe('array types', () => {
   it('maps integer array', () => {
     expectMapping({type: 'array', items: {type: 'integer'}}, 'number[]');
