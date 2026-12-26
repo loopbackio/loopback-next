@@ -96,11 +96,78 @@ const appointmentModel = path.join(
   sandbox.path,
   'src/models/appointment.model.ts',
 );
-const doctorModel = path.join(sandbox.path, 'src/models/doctor.model.ts');
+const doctorRepository = path.join(
+  sandbox.path,
+  'src/repositories/doctor.repository.ts',
+);
+const appointmentRepository = path.join(
+  sandbox.path,
+  'src/repositories/appointment.repository.ts',
+);
+const patientRepository = path.join(
+  sandbox.path,
+  'src/repositories/patient.repository.ts',
+);
+const appointmentPatientController = path.join(
+  sandbox.path,
+  'src/controllers/appointment-patient.controller.ts',
+);
 
 const defaultExpectedIndexFile = path.join(sandbox.path, 'src/models/index.ts');
 const movedExpectedTestModel = path.join(sandbox.path, 'src/test.model.ts');
 const movedExpectedIndexFile = path.join(sandbox.path, 'src/index.ts');
+
+// Models
+const doctorModel = path.join(sandbox.path, 'src/models/doctor.model.ts');
+const patientModel = path.join(sandbox.path, 'src/models/patient.model.ts');
+const medicalRecordModel = path.join(
+  sandbox.path,
+  'src/models/medical-record.model.ts',
+);
+
+// Repositories
+const medicalRecordRepository = path.join(
+  sandbox.path,
+  'src/repositories/medical-record.repository.ts',
+);
+
+// Controllers
+const medicalRecordPatientController = path.join(
+  sandbox.path,
+  'src/controllers/medical-record-patient.controller.ts',
+);
+const appointmentDoctorIdDoctorController = path.join(
+  sandbox.path,
+  'src/controllers/appointment-doctor-id-doctor.controller.ts',
+);
+const appointmentReviewerDoctorIdDoctorController = path.join(
+  sandbox.path,
+  'src/controllers/appointment-reviewer-doctor-id-doctor.controller.ts',
+);
+const doctorAppointmentDoctorIdController = path.join(
+  sandbox.path,
+  'src/controllers/doctor-appointment-doctor-id.controller.ts',
+);
+const doctorAppointmentReviewerDoctorIdController = path.join(
+  sandbox.path,
+  'src/controllers/doctor-appointment-reviewer-doctor-id.controller.ts',
+);
+const doctorBelongsToDoctorController = path.join(
+  sandbox.path,
+  'src/controllers/doctor-belongs-to-doctor.controller.ts',
+);
+const doctorHasManyDoctorController = path.join(
+  sandbox.path,
+  'src/controllers/doctor-has-many-doctor.controller.ts',
+);
+const patientMedicalRecordController = path.join(
+  sandbox.path,
+  'src/controllers/patient-medical-record.controller.ts',
+);
+const patientAppointmentController = path.join(
+  sandbox.path,
+  'src/controllers/patient-appointment.controller.ts',
+);
 
 // Base Tests
 /*describe('discover-generator extending BaseGenerator', baseTests);
@@ -111,6 +178,7 @@ describe('lb4 discover integration', () => {
     beforeEach('reset sandbox', async () => {
       await sandbox.reset();
       await sandbox.mkdir('dist/datasources');
+      await sandbox.mkdir('src/datasources');
     });
 
     it('generates all models without prompts using --all --dataSource', /** @this {Mocha.Context} */ async function () {
@@ -212,7 +280,9 @@ describe('lb4 discover integration', () => {
       assert.file(defaultExpectedTestModel);
       expectFileToMatchSnapshot(defaultExpectedTestModel);
     });
-    it('generate relations with --relations', async () => {
+
+    it('generate relations across self-ref, multiple pair relations, hasOne, and hasMany', /** @this {Mocha.Context} */ async function () {
+      this.timeout(20000);
       await testUtils
         .executeGenerator(generator)
         .inDir(sandbox.path, () =>
@@ -221,22 +291,52 @@ describe('lb4 discover integration', () => {
           }),
         )
         .withOptions(relationsSetTrue);
+
+      // Models
       assert.file(appointmentModel);
-      expectFileToMatchSnapshot(appointmentModel);
-    });
-    it('discovers models with --relations', async () => {
-      await testUtils
-        .executeGenerator(generator)
-        .inDir(sandbox.path, () =>
-          testUtils.givenLBProject(sandbox.path, {
-            additionalFiles: SANDBOX_FILES,
-          }),
-        )
-        .withOptions(relationsSetTrue);
       assert.file(doctorModel);
+      assert.file(patientModel);
+      assert.file(medicalRecordModel);
+
+      // Repositories
+      assert.file(appointmentRepository);
+      assert.file(doctorRepository);
+      assert.file(patientRepository);
+      assert.file(medicalRecordRepository);
+
+      // Single relation on pair (Appointment -> Patient, MedicalRecord -> Patient)
+      assert.file(appointmentPatientController);
+      assert.file(medicalRecordPatientController);
+
+      // Multiple relations on same pair (Appointment <-> Doctor, Doctor <-> Appointment)
+      assert.file(appointmentDoctorIdDoctorController);
+      assert.file(appointmentReviewerDoctorIdDoctorController);
+      assert.file(doctorAppointmentDoctorIdController);
+      assert.file(doctorAppointmentReviewerDoctorIdController);
+
+      // Self-referential relations (Doctor -> Doctor)
+      assert.file(doctorBelongsToDoctorController);
+      assert.file(doctorHasManyDoctorController);
+
+      // hasOne & hasMany from Patient
+      assert.file(patientMedicalRecordController);
+      assert.file(patientAppointmentController);
+
+      // Snapshot key generated files
+      expectFileToMatchSnapshot(appointmentModel);
       expectFileToMatchSnapshot(doctorModel);
+      expectFileToMatchSnapshot(patientModel);
+      expectFileToMatchSnapshot(appointmentRepository);
+      expectFileToMatchSnapshot(doctorRepository);
+      expectFileToMatchSnapshot(patientRepository);
+      expectFileToMatchSnapshot(appointmentDoctorIdDoctorController);
+      expectFileToMatchSnapshot(appointmentReviewerDoctorIdDoctorController);
+      expectFileToMatchSnapshot(doctorBelongsToDoctorController);
+      expectFileToMatchSnapshot(doctorHasManyDoctorController);
+      expectFileToMatchSnapshot(patientMedicalRecordController);
     });
   });
+
   it('generates specific models without prompts using --models', async () => {
     await testUtils
       .executeGenerator(generator)
