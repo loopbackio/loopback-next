@@ -31,7 +31,7 @@ extension project.
 
 `--vscode`: Add VSCode config files to LoopBack4 application project
 
-{% include_relative includes/CLI-std-options.md %}
+{% include_relative includes/CLI-std-options.md command="extension" config='{"name":"my-extension","componentName":"MyExtensionComponent"}' %}
 
 ### Arguments
 

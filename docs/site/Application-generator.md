@@ -40,7 +40,7 @@ project.
 a docker container. See also
 [Dockerfile considerations](#dockerfile-considerations) below.
 
-{% include_relative includes/CLI-std-options.md %}
+{% include_relative includes/CLI-std-options.md command="app" config='{"name":"my-app"}' %}
 
 ### Arguments
 

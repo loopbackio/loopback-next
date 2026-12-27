@@ -31,18 +31,8 @@ src/datasources
 
 ### Configuration file
 
-This generator supports a config file with the following format, see the
-Standard options below to see different ways you can supply this configuration
-file.
-
-```ts
-{
-  "datasource": "validDataSourceName",
-  "model": "validModelName",
-  "basePath": "/<base-path>",
-  "readonly": "<boolean>"
-}
-```
+The configuration example below uses an existing `db` data source and `Customer`
+model.
 
 ### Notes
 
@@ -52,7 +42,7 @@ this context and will not be presented to you in the selection list.
 There should be at least one valid _(Persisted)_ data source and one model
 already created in their respective directories.
 
-{% include_relative includes/CLI-std-options.md %}
+{% include_relative includes/CLI-std-options.md command="rest-crud" config='{"datasource":"db","model":"Customer","basePath":"/customers","readonly":true}' %}
 
 ### Interactive Prompts
 

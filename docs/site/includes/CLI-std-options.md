@@ -14,19 +14,28 @@
 `-c, --config`
 : JSON file name or value to configure options
 
+For example, pass the JSON directly and use `--yes` to accept the defaults for
+any remaining prompts:
+```sh
+lb4 {{ include.command }} --config '{{ include.config }}' --yes
+```
+
+Or save the same JSON as `config.json` and pass the file or its contents:
+```sh
+lb4 {{ include.command }} --config config.json --yes
+cat config.json | lb4 {{ include.command }} --config stdin
+lb4 {{ include.command }} --config stdin < config.json
+```
+
+You can also send the JSON on standard input using a here-document:
+```sh
+lb4 {{ include.command }} --config stdin <<'EOF'
+{{ include.config }}
+EOF
+```
+
 `--format`
 : Format generated code using `npm run lint:fix`
-
-For example,
-```sh
-lb4 app --config config.json
-lb4 app --config '{"name":"my-app"}'
-cat config.json | lb4 app --config stdin
-lb4 app --config stdin < config.json
-lb4 app --config stdin << EOF
-> {"name":"my-app"}
-> EOF
-```
 
 `-y, --yes`
 : Skip all confirmation prompts with default or provided value

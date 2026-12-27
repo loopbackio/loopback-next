@@ -36,19 +36,8 @@ of the base class the repository will inherit. If no value was supplied,
 
 ### Configuration file
 
-This generator supports a config file with the following format, see the
-Standard options below to see different ways you can supply this configuration
-file.
-
-```ts
-{
-  "name": "repositoryNameToBeGenerated",
-  "datasource": "validDataSourceName",
-  "model": "validDModelName",
-  "id": "anOptionalNameForID",
-  "repositoryBaseClass": "validRepositoryBaseClass"
-}
-```
+The configuration example below uses an existing `db` data source and `Customer`
+model.
 
 ### Notes
 
@@ -58,7 +47,7 @@ this context and will not be presented to you in the selection list.
 There should be at least one valid _(KeyValue or Persisted)_ data source and one
 model already created in their respective directories.
 
-{% include_relative includes/CLI-std-options.md %}
+{% include_relative includes/CLI-std-options.md command="repository" config='{"datasource":"db","model":"Customer","id":"id"}' %}
 
 ### Arguments
 

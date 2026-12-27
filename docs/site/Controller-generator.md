@@ -23,7 +23,7 @@ lb4 controller [options] [<name>]
 Valid types are `BASIC` and `REST`. `BASIC` corresponds to an empty controller,
 whereas `REST` corresponds to REST controller with CRUD methods.
 
-{% include_relative includes/CLI-std-options.md %}
+{% include_relative includes/CLI-std-options.md command="controller" config='{"name":"Greeting","controllerType":"BASIC"}' %}
 
 ### Arguments
 

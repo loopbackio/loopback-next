@@ -23,7 +23,7 @@ lb4 datasource [options] [<name>]
 
 This can be a connector supported by LoopBack / Community / Custom.
 
-{% include_relative includes/CLI-std-options.md %}
+{% include_relative includes/CLI-std-options.md command="datasource" config='{"name":"db","connector":"memory","localStorage":"","file":""}' %}
 
 ### Arguments
 

@@ -17,7 +17,7 @@ lb4 example [options] [<example-name>]
 
 ### Options
 
-{% include_relative includes/CLI-std-options.md %}
+{% include_relative includes/CLI-std-options.md command="example" config='{"example-name":"hello-world"}' %}
 
 ### Arguments
 
