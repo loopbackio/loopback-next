@@ -35,6 +35,8 @@ data source in the configuration file:
 }
 ```
 
+The examples under **Standard options** generate a local service class instead.
+
 ### Remote and local services
 
 We support three types of services now:
