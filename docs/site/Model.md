@@ -748,6 +748,25 @@ class TestModel {
 }
 ```
 
+The array constraints `minItems`, `maxItems` and `uniqueItems` are the
+exception. They have no meaning for items that are not arrays, so they are
+applied to the array itself. For example, the following property accepts one or
+more unique email addresses:
+
+```ts
+@model()
+class TestModel {
+  @property.array(String, {
+    jsonSchema: {
+      format: 'email',
+      minItems: 1,
+      uniqueItems: true,
+    },
+  })
+  emails?: string[];
+}
+```
+
 To define a nested array property, you must provide the `jsonSchema` field to
 describe the sub-array property. For example:
 
