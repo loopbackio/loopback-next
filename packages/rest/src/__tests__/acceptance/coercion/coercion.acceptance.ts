@@ -19,7 +19,9 @@ import {
   expect,
   givenHttpServerConfig,
   sinon,
+  supertest,
 } from '@loopback/testlab';
+import http from 'http';
 import {get, param, RestApplication} from '../../..';
 
 describe('Coercion', () => {
@@ -313,6 +315,32 @@ describe('Coercion', () => {
 
       expect(response.body).to.eql(['hello', 'loopback', 'world']);
     });
+
+    // Older versions of express/qs turned query arrays with more than 20 items
+    // into objects with numeric keys, which failed the parameter validation.
+    // See https://github.com/loopbackio/loopback-next/issues/11396
+    // Express parses query arrays of up to 1000 items.
+    const manyItems = Array.from({length: 1000}, (_, i) => `item-${i}`);
+    const notations: [string, (index: number) => string][] = [
+      ['repeated keys', () => 'stringArray'],
+      ['empty brackets', () => 'stringArray[]'],
+      ['indexed brackets', index => `stringArray[${index}]`],
+    ];
+    for (const [notation, keyFor] of notations) {
+      it(`accepts 1000 items passed as ${notation}`, async () => {
+        const query = new URLSearchParams();
+        manyItems.forEach((item, index) => query.append(keyFor(index), item));
+        // The URL is longer than Node.js allows by default (16 KiB of headers)
+        const server = http.createServer(
+          {maxHeaderSize: 64 * 1024},
+          app.requestHandler,
+        );
+        const response = await supertest(server)
+          .get(`/array-parameters-from-query?${query}`)
+          .expect(200);
+        expect(response.body).to.eql(manyItems);
+      });
+    }
   });
 
   async function givenAClient() {
