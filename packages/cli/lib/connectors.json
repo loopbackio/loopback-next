@@ -890,5 +890,43 @@
       "version": "^2.0.0"
     },
     "supportedByStrongLoop": true
+  },
+  "informix": {
+  "name": "Informix",
+  "description": "IBM Informix Database",
+  "baseModel": "Model",
+  "features": {
+    "discovery": false,
+    "migration": false
+  },
+  "package": {
+    "name": "loopback-connector-informix"
+  },
+  "settings": {
+    "hostname": {
+      "type": "string",
+      "message": "Informix server hostname or IP address"
+    },
+    "port": {
+      "type": "string",
+      "message": "Informix server TCP port number"
+    },
+    "database": {
+      "type": "string",
+      "message": "Informix database name"
+    },
+    "username": {
+      "type": "string",
+      "message": "Informix username"
+    },
+    "password": {
+      "type": "password",
+      "message": "Informix password"
+    },
+    "schema": {
+      "type": "string",
+      "message": "Default Informix database schema"
+    }
   }
+}
 }
