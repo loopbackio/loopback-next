@@ -29,6 +29,8 @@ src/datasources
 
 `--readonly` : _(Optional)_ create readonly APIs e.g find and count
 
+{% include_relative includes/CLI-std-options.md command="rest-crud" config='{"datasource":"db","model":"Customer","basePath":"/customers","readonly":true}' config_heading="Configuration file" config_note='The example uses an existing persisted `db` data source and `Customer` model.' %}
+
 ### Notes
 
 Service oriented datasources such as REST or SOAP are not considered valid in
@@ -36,12 +38,6 @@ this context and will not be presented to you in the selection list.
 
 There should be at least one valid _(Persisted)_ data source and one model
 already created in their respective directories.
-
-### Configuration file
-
-The example uses an existing `db` data source and `Customer` model.
-
-{% include_relative includes/CLI-std-options.md command="rest-crud" config='{"datasource":"db","model":"Customer","basePath":"/customers","readonly":true}' %}
 
 ### Interactive Prompts
 

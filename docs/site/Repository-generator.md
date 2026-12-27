@@ -34,6 +34,14 @@ the selected model file.
 of the base class the repository will inherit. If no value was supplied,
 **DefaultCrudRepository** will be used.
 
+{% include_relative includes/CLI-std-options.md command="repository" config='{"datasource":"db","model":"Customer","id":"id"}' config_heading="Configuration file" config_note='The example uses an existing persisted `db` data source and `Customer` model.
+To give the repository a different name, add `"name": "CustomerStore"` to the
+JSON. To select the built-in CRUD base class explicitly, add
+`"repositoryBaseClass": "DefaultCrudRepository"`. This key overrides the base
+class inferred from the data source. Other valid choices include
+`DefaultKeyValueRepository` for a KeyValue data source and custom base classes
+(see [Interactive Prompts](#interactive-prompts)).' %}
+
 ### Notes
 
 Service oriented datasources such as REST or SOAP are not considered valid in
@@ -41,15 +49,6 @@ this context and will not be presented to you in the selection list.
 
 There should be at least one valid _(KeyValue or Persisted)_ data source and one
 model already created in their respective directories.
-
-### Configuration file
-
-The example uses an existing `db` data source and `Customer` model. To give the
-repository a different name, add `"name": "CustomerStore"` to the JSON. To
-select the built-in CRUD base class explicitly, add
-`"repositoryBaseClass": "DefaultCrudRepository"`.
-
-{% include_relative includes/CLI-std-options.md command="repository" config='{"datasource":"db","model":"Customer","id":"id"}' %}
 
 ### Arguments
 

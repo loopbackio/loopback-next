@@ -21,9 +21,16 @@
 : Skip all confirmation prompts with default or provided value
 
 {% comment %} Callers supply the generator command and its JSON config. {% endcomment %}
-Use any of the following commands. For the file examples, save the JSON from
-the first command as `config.json`. Reading the configuration from standard
-input enables `--yes` automatically.
+{% if include.config_heading %}
+### {{ include.config_heading }}
+{% endif %}
+{% if include.config_note %}
+{{ include.config_note }}
+{% endif %}
+
+To provide generator options with `--config`, use any of the following commands.
+For the file examples, save the JSON from the first command as `config.json`.
+Reading the configuration from standard input enables `--yes` automatically.
 
 ```sh
 lb4 {{ include.command }} --config '{{ include.config }}' --yes
