@@ -6,6 +6,7 @@
 'use strict';
 
 const path = require('path');
+const fs = require('fs');
 const {expect, TestSandbox} = require('@loopback/testlab');
 const assert = require('yeoman-assert');
 const {SANDBOX_FILES} = require('../../fixtures/repository');
@@ -210,6 +211,81 @@ describe('lb4 repository', /** @this {Mocha.Suite} */ function () {
         INDEX_FILE,
         /export \* from '.\/invalid-id.repository';/,
       );
+    });
+
+    it('generates a repository for a model matching the datasource', async () => {
+      const files = SANDBOX_FILES.map(file => {
+        if (
+          file.path === 'src/models' &&
+          file.file === 'default-model.model.ts'
+        ) {
+          return {
+            ...file,
+            content: `${file.content}\n// datasource: dbmem\n`,
+          };
+        }
+        return file;
+      });
+
+      await testUtils
+        .executeGenerator(generator)
+        .inDir(sandbox.path, () =>
+          testUtils.givenLBProject(sandbox.path, {
+            additionalFiles: files,
+          }),
+        )
+        .withArguments(
+          '--all --datasource dbmem --model DefaultModel --repositoryBaseClass DefaultCrudRepository',
+        );
+
+      const expectedFile = path.join(
+        sandbox.path,
+        REPOSITORY_APP_PATH,
+        'default-model.repository.ts',
+      );
+
+      assert.file(expectedFile);
+      assert.fileContent(
+        expectedFile,
+        /export class DefaultModelRepository extends DefaultCrudRepository</,
+      );
+    });
+    it('does not generate a repository for a model matching a different datasource', async () => {
+      const files = SANDBOX_FILES.map(file => {
+        if (
+          file.path === 'src/models' &&
+          file.file === 'default-model.model.ts'
+        ) {
+          return {
+            ...file,
+            content: `${file.content}\n// datasource: restdb\n`,
+          };
+        }
+        return file;
+      });
+
+      await testUtils
+        .executeGenerator(generator)
+        .inDir(sandbox.path, () =>
+          testUtils.givenLBProject(sandbox.path, {
+            additionalFiles: files,
+          }),
+        )
+        .withArguments(
+          '--all --datasource dbmem --model DefaultModel --repositoryBaseClass DefaultCrudRepository',
+        )
+        .toPromise()
+        .catch(error => {
+          assert.match(error.message, /No models found/);
+        });
+
+      const expectedFile = path.join(
+        sandbox.path,
+        REPOSITORY_APP_PATH,
+        'default-model.repository.ts',
+      );
+
+      assert.equal(fs.existsSync(expectedFile), false);
     });
   });
 

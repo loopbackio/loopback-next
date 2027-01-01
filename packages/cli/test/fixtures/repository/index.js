@@ -29,8 +29,24 @@ exports.SANDBOX_FILES = [
   },
   {
     path: DATASOURCE_APP_PATH,
+    file: 'dbkv.datasource.config.json',
+    content: JSON.stringify({
+      name: 'dbkv',
+      connector: 'kv-redis',
+    }),
+  },
+  {
+    path: DATASOURCE_APP_PATH,
     file: 'dbmem.datasource.ts',
     content: getSourceForDataSourceClassWithConfig('DbmemDataSource', {
+      name: 'dbmem',
+      connector: 'memory',
+    }),
+  },
+  {
+    path: DATASOURCE_APP_PATH,
+    file: 'dbmem.datasource.config.json',
+    content: JSON.stringify({
       name: 'dbmem',
       connector: 'memory',
     }),
@@ -45,6 +61,14 @@ exports.SANDBOX_FILES = [
   },
   {
     path: DATASOURCE_APP_PATH,
+    file: 'my-ds.datasource.config.json',
+    content: JSON.stringify({
+      name: 'MyDS',
+      connector: 'memory',
+    }),
+  },
+  {
+    path: DATASOURCE_APP_PATH,
     file: 'restdb.datasource.ts',
     content: getSourceForDataSourceClassWithConfig('RestdbDataSource', {
       name: 'restdb',
@@ -53,8 +77,24 @@ exports.SANDBOX_FILES = [
   },
   {
     path: DATASOURCE_APP_PATH,
+    file: 'restdb.datasource.config.json',
+    content: JSON.stringify({
+      name: 'restdb',
+      connector: 'rest',
+    }),
+  },
+  {
+    path: DATASOURCE_APP_PATH,
     file: 'sqlite3.datasource.ts',
     content: getSourceForDataSourceClassWithConfig('Sqlite3DataSource', {
+      name: 'sqlite3',
+      connector: 'loopback-connector-sqlite3',
+    }),
+  },
+  {
+    path: DATASOURCE_APP_PATH,
+    file: 'sqlite3.datasource.config.json',
+    content: JSON.stringify({
       name: 'sqlite3',
       connector: 'loopback-connector-sqlite3',
     }),
