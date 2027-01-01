@@ -43,6 +43,20 @@ function getDefault(schema, options) {
   return defaultVal;
 }
 
+function makeTypeNullable(type) {
+  if (/(?:^|\| )null$/.test(type)) return type;
+  return `${type} | null`;
+}
+
+function getTypeSignature(typeSpec, type, schema, defaultVal) {
+  if (typeSpec.className) {
+    return schema.nullable
+      ? makeTypeNullable(typeSpec.className)
+      : typeSpec.className;
+  }
+  return (schema.nullable ? makeTypeNullable(type) : type) + defaultVal;
+}
+
 function getBaseName(tsFileName) {
   if (tsFileName.endsWith('.ts')) {
     return tsFileName.substring(0, tsFileName.length - 3);
@@ -108,9 +122,15 @@ function mapCompositeType(schema, options) {
   const members = Array.from(new Set(types));
   typeSpec.members = members;
   const defaultVal = getDefault(schema, options);
-  const memberSignatures = members.map(m => m.signature).join(separator);
+  let memberSignatures = members.map(m => m.signature).join(separator);
+  if (schema.nullable) memberSignatures = makeTypeNullable(memberSignatures);
   typeSpec.declaration = memberSignatures;
-  typeSpec.signature = (typeSpec.className || memberSignatures) + defaultVal;
+  typeSpec.signature = getTypeSignature(
+    typeSpec,
+    memberSignatures,
+    schema,
+    defaultVal,
+  );
   members.forEach(m => collectImports(typeSpec, m));
   return typeSpec;
 }
@@ -126,9 +146,15 @@ function mapArrayType(schema, options) {
       // The type is a union or intersection
       arrayType = `(${itemTypeSpec.signature})[]`;
     }
+    if (schema.nullable) arrayType = makeTypeNullable(arrayType);
     typeSpec.name = arrayType;
     typeSpec.declaration = arrayType;
-    typeSpec.signature = (typeSpec.className || arrayType) + defaultVal;
+    typeSpec.signature = getTypeSignature(
+      typeSpec,
+      arrayType,
+      schema,
+      defaultVal,
+    );
     typeSpec.itemType = itemTypeSpec;
     collectImports(typeSpec, itemTypeSpec);
     return typeSpec;
@@ -238,8 +264,14 @@ function mapObjectType(schema, options) {
     typeSpec.declaration = `{
   ${propertySignatures.join('\n  ')}
 }`;
-    typeSpec.signature =
-      (typeSpec.className || typeSpec.declaration) + defaultVal;
+    if (schema.nullable)
+      typeSpec.declaration = makeTypeNullable(typeSpec.declaration);
+    typeSpec.signature = getTypeSignature(
+      typeSpec,
+      typeSpec.declaration,
+      schema,
+      defaultVal,
+    );
     return typeSpec;
   }
   return undefined;
@@ -290,10 +322,11 @@ function mapPrimitiveType(schema, options) {
   if (Array.isArray(schema.enum)) {
     jsType = schema.enum.map(v => printSpecObject(v)).join(' | ');
   }
+  if (schema.nullable) jsType = makeTypeNullable(jsType);
   const typeSpec = getTypeSpec(schema, options);
   const defaultVal = getDefault(schema, options);
   typeSpec.declaration = jsType;
-  typeSpec.signature = typeSpec.className || typeSpec.declaration + defaultVal;
+  typeSpec.signature = getTypeSignature(typeSpec, jsType, schema, defaultVal);
   typeSpec.name = typeSpec.name || jsType;
   return typeSpec;
 }
