@@ -641,6 +641,10 @@ This section must start with the upper case text `BREAKING CHANGE` followed by a
 colon (`:`) and a space (``). A description must be provided, describing what
 has changed and how to migrate from older versions.
 
+The footer is the only way to mark a breaking change. The release tooling does
+not recognize the `!` shorthand in the header (`feat!:` or `feat(core)!:`), so a
+commit that uses only `!` is released as a normal feature or fix.
+
 ### Tools to help generate a commit message
 
 This repository has [commitizen](https://github.com/commitizen/cz-cli) support
@@ -746,20 +750,166 @@ When we are ready to tag and publish a release, run the following commands:
 ```sh
 cd loopback-next
 git checkout master
-git pull
-npm run release
+git pull --tags
+npm run release -- --until version
 ```
 
-The `release` script will automatically perform the tasks for all packages:
+This makes the release (versions, changelogs, tags) on your machine and pushes
+it. Publishing to npm then happens in the
+[`Publish` GitHub Actions workflow](#publishing-from-github-actions), which
+starts when the `chore: publish release` commit reaches `master`. Approve it in
+the Actions tab when it asks.
 
-- Clean up `node_modules`
-- Install/link dependencies
-- Transpile TypeScript files into JavaScript
-- Run mocha tests
-- Check lint (eslint and prettier) issues
+Use a full clone with all release tags (not `git clone --depth`). The release
+works out each package's next version from the commits since its last release
+tag (`<package-name>@<version>`), so a shallow clone or missing tags give wrong
+versions. Do not run `npm i` before releasing: it can rewrite the lockfile, and
+Lerna refuses to version a working tree with uncommitted changes. The first
+stage does a clean `npm ci` itself.
 
-If all steps are successful, it prompts you to publish packages into npm
-repository.
+`npm run release` (`bin/release.js`) runs four stages in order. Each stage
+starts with a `▶ [n/4]` banner and ends with `✓ [n/4] … done`, or with a
+`✗ [n/4] … failed` banner, after which the release stops and prints what to do
+next (see
+[Recovering from a failed release](#recovering-from-a-failed-release)).
+
+| Stage     | npm script        | What it does                                                                                                                                                                         |
+| --------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1 check   | `release:check`   | Clean install (`npm ci`), build all packages, run the mocha tests (including the CI-only ones), and check lint (eslint and prettier).                                                |
+| 2 peers   | `release:peers`   | Update the internal peer dependencies for the new major versions this release makes, and commit the change (see [Peer dependencies](#peer-dependencies-on-other-loopback-packages)). |
+| 3 version | `release:version` | `lerna version`: bump package versions from the conventional commits, update the changelogs, commit `chore: publish release`, tag it, and push the commit and tags to GitHub.        |
+| 4 publish | `release:publish` | `lerna publish from-git`: publish the tagged versions to the npm registry. Versions that are already published are skipped, so this stage is safe to run again.                      |
+
+To start at a later stage, for example after fixing what stopped an earlier run,
+pass `--from` with the stage name. To stop after a stage, pass `--until`. The
+two can be combined:
+
+```sh
+npm run release -- --from version --until version
+```
+
+Running `npm run release` without `--until` also publishes from your machine,
+which needs `npm login`. Use that only as a fallback when the workflow cannot
+publish.
+
+### Publishing from GitHub Actions
+
+`.github/workflows/publish.yml` publishes with
+[npm trusted publishing](https://docs.npmjs.com/trusted-publishers): npm accepts
+an OIDC token from GitHub Actions instead of an npm token, so no npm token is
+stored anywhere, and every package gets a provenance statement linking it to the
+workflow run that built it.
+
+The workflow runs on pushes to `master` whose head commit is a
+`chore: publish release` commit, and can be started by hand (Actions tab, "Run
+workflow") to retry a publish that failed part-way. It installs, builds, runs
+`npm run release:publish` (`lerna publish from-git`), and finally runs
+`npm run release:status`, which fails the job if any package of the release is
+still missing from npm. Versions already on npm are skipped, so re-running the
+workflow is always safe. It runs in the `npm-publish` environment, so a
+maintainer has to approve each run.
+
+One-time setup:
+
+1. In the repository settings, create the `npm-publish` environment, add
+   required reviewers, and limit it to the `master` branch.
+2. Shortly before the first release published this way (npm expires a trust
+   configuration that is not used to publish within two days), make every
+   published package trust the workflow. This needs npm 11.15.0 or later and an
+   npm account with 2FA and write access to the packages:
+
+   ```sh
+   npm run release:trust              # print the npm trust commands
+   npm run release:trust -- --run     # run them; approve 2FA once
+   ```
+
+   npm asks for 2FA on the first package. Choose to skip 2FA for 5 minutes on
+   the npm website and the rest go through.
+
+3. Once a release has been published by the workflow, consider setting each
+   package's publishing access on npmjs.com to "Require two-factor
+   authentication and disallow tokens".
+
+A new package cannot trust the workflow until it exists on npm. Publish its
+first version by hand, then run `npm run release:trust -- --run` (or the
+`npm trust` command it prints for that package).
+
+### Recovering from a failed release
+
+Run `npm run release:status` (`bin/release-status.js`). It reads the state of
+the release from git and the npm registry, and prints what happened and the next
+command to run. When that command is safe to repeat, it offers to run it for you
+after a `y/N` prompt. It never resets, discards changes or force-pushes: when
+one of those is the next step, it prints the command for you to check and run
+yourself. The release prints the same advice when a stage fails.
+
+| What `release:status` finds                                         | Next step                                                                                          | Offers to run it |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ---------------- |
+| The peer dependency commit is local; `lerna version` did not finish | `npm run release -- --from version`                                                                | yes              |
+| `lerna version` committed and tagged but did not push               | `git push --follow-tags origin master && npm run release -- --from publish`                        | yes              |
+| The release commit is on GitHub but some tags are not               | `git push --follow-tags origin master`                                                             | yes              |
+| Some packages of the release are not on npm yet                     | Let the `Publish` workflow finish, or re-run it; or `npm run release -- --from publish`            | yes              |
+| `master` is behind GitHub and has no local commits                  | `git pull --ff-only --tags`                                                                        | yes              |
+| Someone pushed to `master` after the peer dependency commit         | `git reset --hard origin/master && git pull --tags && npm run release`                             | no               |
+| Someone pushed to `master` after `lerna version` tagged locally     | Sort it out by hand: the local tags point at a commit that will not be on `master`                 | no               |
+| `lerna publish` left changes behind (usually `gitHead` fields)      | Check them with `git diff`, discard them with `git checkout -- .`, then run `release:status` again | no               |
+| Other uncommitted changes, or local commits that are not a release  | Commit, stash or drop them                                                                         | no               |
+
+To call off or postpone a release that stopped before `lerna version` pushed
+anything, drop the local peer dependency commit with
+`git reset --hard origin/master`.
+
+### Peer dependencies on other LoopBack packages
+
+Lerna updates `dependencies` and `devDependencies` between monorepo packages
+when it bumps versions, but never `peerDependencies`: moving a peer range to a
+new major version is a breaking change for the package that declares it.
+
+`bin/sync-peer-deps.js` keeps the `@loopback/*` peer dependencies of published
+packages on the latest major version of the package they point to. Peer ranges
+always move to the new major only (for example `^8.0.0`, or `^0.14.0` for a
+`0.x` package); they are never widened to accept two majors.
+
+- `node bin/sync-peer-deps.js check` runs in CI and fails when a peer range is
+  behind the version of that package in the repository, for example
+  `"@loopback/core": "^7.0.0"` while `@loopback/core` is at `8.0.2`.
+- `node bin/sync-peer-deps.js fix` moves those ranges to the current major and
+  commits the change. Use it when `check` fails. It needs the release tags
+  (`git fetch --tags`) to tell corrections from breaking changes, see below.
+- `node bin/sync-peer-deps.js release` runs as part of `npm run release`, before
+  `lerna version`. It predicts which packages the release bumps to a new major,
+  with the same conventional commit rules as Lerna, and moves the peer ranges
+  that point at them to the new major. Moving a peer to a new major makes the
+  dependent package breaking too, so the script repeats this for the dependents
+  of the dependents (for example `@loopback/core` → `@loopback/authentication` →
+  `@loopback/authentication-jwt`). Do not run it outside a release: its peer
+  ranges point at versions that exist only once `lerna version` has run.
+
+Add `--dry-run` to `fix` or `release` to print the planned changes without
+writing or committing anything.
+
+Moving a peer range is not always a breaking change:
+
+- **Correction** (`fix:` commit, patch release): the package's current release
+  line was released together with, or after, the major its peer points at. For
+  example, `@loopback/rest@16.0.0` was released together with
+  `@loopback/core@8.0.0` but still asked for `@loopback/core ^7.0.0`. Nobody can
+  rely on the old range, because installing the matching versions of both fails
+  with a peer conflict, so tightening it only fixes a mistake. `fix` decides
+  this from the release tags that started both release lines.
+- **Breaking change** (commit with a `BREAKING CHANGE:` footer, major release, a
+  minor release for `0.x` packages): the package's release line is older than
+  the peer's major, so users may be on the old combination. `release` always
+  makes these, because it moves peers to majors that this release creates. `fix`
+  makes these too when a tag is missing, to be safe.
+
+When `fix` finds both kinds, it makes one commit for each.
+
+Pull requests with breaking changes do not need to update the peer dependencies
+of other packages; the release takes care of it.
+
+Running the `release` mode again after its commit changes nothing, so a release
+that stopped after stage 2 can simply be resumed.
 
 ## Adding a new package
 
