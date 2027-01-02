@@ -22,7 +22,14 @@ lb4 model [options] [<name>]
 the core based class models Entity or Model. Your new model will extend this
 selected base model class.
 
-{% include_relative includes/CLI-std-options.md %}
+{% include_relative includes/CLI-std-options.md command="model" config='{
+  "name": "Customer",
+  "base": "Entity",
+  "properties": {
+    "id": {"type": "number", "id": true, "generated": true},
+    "name": {"type": "string", "required": true}
+  }
+}' %}
 
 ### Arguments
 

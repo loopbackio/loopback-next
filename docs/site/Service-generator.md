@@ -25,16 +25,17 @@ created in src/datasources
 
 ### Configuration file
 
-This generator supports a config file with the following format, see the
-Standard options below to see different ways you can supply this configuration
-file.
+To generate a remote service proxy, specify the name of an existing REST or SOAP
+data source in the configuration file:
 
-```ts
+```json
 {
-  "name": "serviceNameToBeGenerated",
-  "datasource": "validDataSourceName",
+  "name": "Weather",
+  "datasource": "weather"
 }
 ```
+
+The examples under **Standard options** generate a local service class instead.
 
 ### Remote and local services
 
@@ -48,7 +49,7 @@ We support three types of services now:
 For remote services (type=proxy), there should be at least one valid _(REST or
 SOAP)_ data source created already in the `src/datasources` directory.
 
-{% include_relative includes/CLI-std-options.md %}
+{% include_relative includes/CLI-std-options.md command="service" config='{"name":"Greeting","type":"class"}' %}
 
 ### Arguments
 

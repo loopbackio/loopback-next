@@ -23,7 +23,10 @@ lb4 datasource [options] [<name>]
 
 This can be a connector supported by LoopBack / Community / Custom.
 
-{% include_relative includes/CLI-std-options.md %}
+{% include_relative includes/CLI-std-options.md command="datasource" config='{"name":"cache","connector":"kv-memory"}' config_note='The configuration examples create an in-memory key-value data source named
+`cache`. To create the persisted data source named `db` used in the CRUD
+examples, run `lb4 datasource` interactively, name the data source `db`, and
+select the In-memory db (`memory`) connector.' %}
 
 ### Arguments
 

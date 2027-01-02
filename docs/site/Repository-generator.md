@@ -34,21 +34,13 @@ the selected model file.
 of the base class the repository will inherit. If no value was supplied,
 **DefaultCrudRepository** will be used.
 
-### Configuration file
-
-This generator supports a config file with the following format, see the
-Standard options below to see different ways you can supply this configuration
-file.
-
-```ts
-{
-  "name": "repositoryNameToBeGenerated",
-  "datasource": "validDataSourceName",
-  "model": "validDModelName",
-  "id": "anOptionalNameForID",
-  "repositoryBaseClass": "validRepositoryBaseClass"
-}
-```
+{% include_relative includes/CLI-std-options.md command="repository" config='{"datasource":"db","model":"Customer","id":"id"}' config_heading="Configuration file" config_note='The example uses an existing persisted `db` data source and `Customer` model.
+To give the repository a different name, add `"name": "CustomerStore"` to the
+JSON. To select the built-in CRUD base class explicitly, add
+`"repositoryBaseClass": "DefaultCrudRepository"`. This key overrides the base
+class inferred from the data source. Other valid choices include
+`DefaultKeyValueRepository` for a KeyValue data source and custom base classes
+(see [Interactive Prompts](#interactive-prompts)).' %}
 
 ### Notes
 
@@ -57,8 +49,6 @@ this context and will not be presented to you in the selection list.
 
 There should be at least one valid _(KeyValue or Persisted)_ data source and one
 model already created in their respective directories.
-
-{% include_relative includes/CLI-std-options.md %}
 
 ### Arguments
 

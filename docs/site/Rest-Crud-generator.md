@@ -29,20 +29,7 @@ src/datasources
 
 `--readonly` : _(Optional)_ create readonly APIs e.g find and count
 
-### Configuration file
-
-This generator supports a config file with the following format, see the
-Standard options below to see different ways you can supply this configuration
-file.
-
-```ts
-{
-  "datasource": "validDataSourceName",
-  "model": "validModelName",
-  "basePath": "/<base-path>",
-  "readonly": "<boolean>"
-}
-```
+{% include_relative includes/CLI-std-options.md command="rest-crud" config='{"datasource":"db","model":"Customer","basePath":"/customers","readonly":true}' config_heading="Configuration file" config_note='The example uses an existing persisted `db` data source and `Customer` model.' %}
 
 ### Notes
 
@@ -51,8 +38,6 @@ this context and will not be presented to you in the selection list.
 
 There should be at least one valid _(Persisted)_ data source and one model
 already created in their respective directories.
-
-{% include_relative includes/CLI-std-options.md %}
 
 ### Interactive Prompts
 

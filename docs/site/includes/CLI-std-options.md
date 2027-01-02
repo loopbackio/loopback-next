@@ -17,17 +17,28 @@
 `--format`
 : Format generated code using `npm run lint:fix`
 
-For example,
-```sh
-lb4 app --config config.json
-lb4 app --config '{"name":"my-app"}'
-cat config.json | lb4 app --config stdin
-lb4 app --config stdin < config.json
-lb4 app --config stdin << EOF
-> {"name":"my-app"}
-> EOF
-```
-
 `-y, --yes`
 : Skip all confirmation prompts with default or provided value
+
+{% comment %} Callers supply the generator command and its JSON config. {% endcomment %}
+{% if include.config_heading %}
+### {{ include.config_heading }}
+{% endif %}
+{% if include.config_note %}
+{{ include.config_note }}
+{% endif %}
+
+To provide generator options with `--config`, use any of the following commands.
+For the file examples, save the JSON from the first command as `config.json`.
+Reading the configuration from standard input enables `--yes` automatically.
+
+```sh
+lb4 {{ include.command }} --config '{{ include.config }}' --yes
+lb4 {{ include.command }} --config config.json --yes
+cat config.json | lb4 {{ include.command }} --config stdin
+lb4 {{ include.command }} --config stdin < config.json
+lb4 {{ include.command }} --config stdin <<'EOF'
+{{ include.config }}
+EOF
+```
 <!-- prettier-ignore-end -->
