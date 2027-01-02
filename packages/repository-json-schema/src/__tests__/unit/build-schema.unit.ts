@@ -695,6 +695,20 @@ describe('build-schema', () => {
       const key = buildModelCacheKey({title: 'NewProduct', partial: true});
       expect(key).to.equal('modelNewProductPartial');
     });
+
+    it('preserves the legacy key when recursive traversal state is the only option', () => {
+      expect(buildModelCacheKey({visited: {}})).to.equal('model');
+      expect(
+        buildModelCacheKey({includeRelations: true, visited: {}}),
+      ).to.equal('modelWithRelations');
+    });
+
+    it('distinguishes explicitly undefined options from omitted options', () => {
+      expect(buildModelCacheKey({title: undefined})).to.equal('model');
+      expect(buildModelCacheKey({title: undefined})).to.not.equal(
+        buildModelCacheKey(),
+      );
+    });
   });
 
   describe('getJsonSchemaRef', () => {
