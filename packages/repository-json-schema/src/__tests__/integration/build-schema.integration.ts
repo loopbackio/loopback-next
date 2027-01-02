@@ -400,6 +400,66 @@ describe('build-schema', () => {
         });
       });
 
+      it('applies array constraints in json schema to the array', () => {
+        @model()
+        class Item {
+          @property()
+          name: string;
+        }
+
+        const itemJsonSchema = {format: 'email', uniqueItems: true};
+
+        @model()
+        class TestModel {
+          @property.array(String, {jsonSchema: itemJsonSchema})
+          emails?: string[];
+
+          @property.array(Item, {jsonSchema: {minItems: 1, maxItems: 3}})
+          items?: Item[];
+        }
+
+        const jsonSchema = modelToJsonSchema(TestModel);
+        expect(jsonSchema.properties).to.deepEqual({
+          emails: {
+            type: 'array',
+            uniqueItems: true,
+            items: {type: 'string', format: 'email'},
+          },
+          items: {
+            type: 'array',
+            minItems: 1,
+            maxItems: 3,
+            items: {$ref: '#/definitions/Item'},
+          },
+        });
+        expectValidJsonSchema(jsonSchema);
+        // the metadata supplied by the user is not modified
+        expect(itemJsonSchema).to.eql({format: 'email', uniqueItems: true});
+      });
+
+      it('keeps array constraints on the items of a nested array', () => {
+        @model()
+        class TestModel {
+          @property.array(Array, {
+            jsonSchema: {type: 'array', items: {type: 'string'}, minItems: 2},
+          })
+          nestedArr: string[][];
+
+          @property.array('any', {jsonSchema: {minItems: 2}})
+          anyArr: unknown[];
+        }
+
+        const jsonSchema = modelToJsonSchema(TestModel);
+        expect(jsonSchema.properties).to.deepEqual({
+          nestedArr: {
+            type: 'array',
+            items: {type: 'array', items: {type: 'string'}, minItems: 2},
+          },
+          anyArr: {type: 'array', items: {minItems: 2}},
+        });
+        expectValidJsonSchema(jsonSchema);
+      });
+
       it('throws for nested array property when json schema is missing', () => {
         @model()
         class RecursiveArray {

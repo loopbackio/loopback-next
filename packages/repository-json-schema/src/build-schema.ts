@@ -310,7 +310,36 @@ export function metaToJsonProperty(meta: PropertyDefinition): JsonSchema {
     Object.assign(propDef, meta.jsonSchema);
   }
 
+  if (result !== propDef) {
+    moveArrayConstraints(propDef, result);
+  }
+
   return result;
+}
+
+/**
+ * JSON Schema validation keywords that only apply to arrays
+ */
+const ARRAY_CONSTRAINTS = ['minItems', 'maxItems', 'uniqueItems'] as const;
+
+/**
+ * Move array-only keywords from the schema of the items to the schema of the
+ * array, as they have no effect on items that are not arrays. The keywords are
+ * left untouched if the items are, or may be, arrays themselves.
+ * @param itemSchema - Schema of the array items
+ * @param arraySchema - Schema of the array
+ */
+function moveArrayConstraints(itemSchema: JsonSchema, arraySchema: JsonSchema) {
+  const itemTypes = ([] as unknown[]).concat(itemSchema.type ?? []);
+  const itemsCanBeArrays =
+    itemTypes.includes('array') || (!itemTypes.length && !itemSchema.$ref);
+  if (itemsCanBeArrays) return;
+
+  for (const keyword of ARRAY_CONSTRAINTS) {
+    if (itemSchema[keyword] === undefined) continue;
+    Object.assign(arraySchema, {[keyword]: itemSchema[keyword]});
+    delete itemSchema[keyword];
+  }
 }
 
 /**
