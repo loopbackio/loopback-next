@@ -218,6 +218,7 @@ function buildMethodSpec(controllerSpec, op, options) {
   const paramNames = {};
   const interfaceParamNames = {};
   if (parameters) {
+    if (parameters.length) controllerSpec.restImports.add('param');
     args = parameters.map(p => {
       const {paramType, argName} = buildParameter(p, paramNames, comments);
       const paramJson = printSpecObject(p);
@@ -253,6 +254,7 @@ function buildMethodSpec(controllerSpec, op, options) {
       bodyName = `${bodyName}${paramNames[bodyName]++}`;
     }
     bodyName = escapeIdentifier(bodyName);
+    controllerSpec.restImports.add('requestBody');
     if (contentType && contentType.schema) {
       registerAnonymousSchema(
         [methodName, bodyName],
@@ -434,6 +436,9 @@ function buildMethodSpec(controllerSpec, op, options) {
   }
 }
 
+// Names the controller template may import from `@loopback/rest`, in order
+const REST_IMPORTS = ['api', 'operation', 'param', 'requestBody'];
+
 /**
  * Build an array of controller specs
  * @param {object} operationsMapByController
@@ -451,9 +456,15 @@ function buildControllerSpecs(operationsMapByController, options) {
       serviceClassName: getBaseName(controller, 'Controller') + 'Service',
       imports: [],
       methodMapping: {},
+      // Names imported from `@loopback/rest`; `param` and `requestBody` are
+      // added by `buildMethodSpec` only when an operation uses them
+      restImports: new Set(['api', 'operation']),
     };
     controllerSpec.methods = entry.operations.map(op =>
       buildMethodSpec(controllerSpec, op, options),
+    );
+    controllerSpec.restImports = REST_IMPORTS.filter(name =>
+      controllerSpec.restImports.has(name),
     );
     controllerSpec.methodMappingObject = printSpecObject(
       controllerSpec.methodMapping,
